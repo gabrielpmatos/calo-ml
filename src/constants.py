@@ -46,8 +46,6 @@ CELL_VARS = [
     "e",
     "topo_idx",
     "parent_idx",
-#    "parent_list",   # NOTE: These are not broadcastable...
-#    "parent_energy",
+    #    "parent_list",   # NOTE: These are not broadcastable...
+    #    "parent_energy",
 ]
-
-

@@ -1,4 +1,3 @@
-import numpy as np
 import awkward as ak
 
 # Supercluster class including functions
@@ -6,5 +5,5 @@ import awkward as ak
 # array record
 # Maybe should make these strongly typed...
 
-class SuperCluster(ak.Array):
-    ...
+
+class SuperCluster(ak.Array): ...

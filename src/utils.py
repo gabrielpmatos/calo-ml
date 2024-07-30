@@ -1,4 +1,3 @@
-import numpy as np
 import awkward as ak
 import numba as nb
 
@@ -9,9 +8,9 @@ import numba as nb
 def get_cells_in_superclusters(supercluster_topo_idx: ak.Array, cells: ak.Array) -> ak.Array:
     return ak.Array(_get_cells_in_superclusters_idx(supercluster_topo_idx, cells))
 
-    
+
 # ---
-@nb.jit(nopython = True, parallel = True, boundscheck = True)
+@nb.jit(nopython=True, parallel=True, boundscheck=True)
 def _get_cells_in_superclusters_idx(supercluster_topo_idx: ak.Array, cell_topo_idx: ak.Array):
     """
     Function to get the index of every cell present in a supercluster.
@@ -26,20 +25,20 @@ def _get_cells_in_superclusters_idx(supercluster_topo_idx: ak.Array, cell_topo_i
     """
 
     nevents = len(supercluster_topo_idx)
-    events = [[[0]]] * nevents # Pre-allocates list of type list[list[list[int]]]
+    events = [[[0]]] * nevents  # Pre-allocates list of type list[list[list[int]]]
 
     for i in nb.prange(nevents):
         superclusters = []
-        ctidxs = cell_topo_idx[i] # cell topo idx
+        ctidxs = cell_topo_idx[i]  # cell topo idx
 
         for stidxs in supercluster_topo_idx[i]:
             cells_in_supercluster = []
 
             for stidx in stidxs:
-                
                 for j, ctidx in enumerate(ctidxs):
-                    if ctidx == stidx: cells_in_supercluster.append(j)
-        
+                    if ctidx == stidx:
+                        cells_in_supercluster.append(j)
+
             superclusters.append(cells_in_supercluster)
 
         events[i] = superclusters
