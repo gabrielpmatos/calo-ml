@@ -62,8 +62,6 @@ def _zip_events(data_dir: Path, tree_name: str) -> tuple[ak.Array, ...]:
 
     arr: ak.Array = events.arrays(filter_name=branches_to_read)
 
-    # supercluster_topo_idxs = arr.supercluster_topos + 1 # Because they use two indexing conventions >:(
-
     superclusters, supercluster_topo_idxs = _apply_supercluster_mask(
         ak.zip({var: arr[f"supercluster_{var}"] for var in SUPERCLUSTER_VARS}),
         arr.supercluster_topos + 1,  # Because they use two indexing conventions >:(
