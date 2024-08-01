@@ -1,93 +1,76 @@
-# calo-ml
+# Calo-ML
 
-
+Repository for machine learning in low-level calorimeter data.
 
 ## Getting started
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+To get started
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+* First clone the repo with `git glone https://gitlab.cern.ch/lepton-jets/calo-ml.git`
+* Create/activate the conda environment (see [lepton-jets environment](#conda))
+* Install the [pre-commit](https://pre-commit.com/) hooks
+* Create an aptly named branch `git checkout -b dev_<YOUR_NAME>` or `-b feature_name` (or better, a [git issue](#git)) and start developing!
 
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+### Conda lepton-jets environment <a name="conda"></a>
+To run the calo-ml code, you will need the packages listed in the `environment.yml` file.
+You can install them easily via conda by running
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.cern.ch/lepton-jets/calo-ml.git
-git branch -M master
-git push -uf origin master
+conda env create -p /path/to/environment -f environment.yml
 ```
 
-## Integrate with your tools
+It's best to create the environment with a path as above in a shared directory so other users can also use it.
 
-- [ ] [Set up project integrations](https://gitlab.cern.ch/lepton-jets/calo-ml/-/settings/integrations)
+### Linting and pre-commit
+To ensure developers follow the same conventions, we use ruff and pre-commit to format and lint any code getting committed to this repo.
+Both of these packages are included with the conda environment, but you can also install them locally with
 
-## Collaborate with your team
+```
+pip install ruff
+pip install pre-commit
+```
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+In either case, for pre-commit to work you need to first install it
 
-## Test and Deploy
+```
+pre-commit install
+```
 
-Use the built-in continuous integration in GitLab.
+You only need to do this once.
+`pre-commit` will check that your code passes all of its checks every time you run `git commit`.
+If anything doesn't pass the checks, it will format the offending code __but not commit anything__.
+You will then need to re-run `git add` on the changed files before running `git commit` again.
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+If you would rather run all the checks and formatting before attempting to commit, you can do `pre-commit run` to run over all of your currently staged files, or do `pre-commit run --all-files` to run over everything.
+Then when you run `git commit` everything should already be formatted and ready to go.
 
-***
+You can read more on how pre-commit works in [this post](https://stackoverflow.com/at/71270196).
 
-# Editing this README
+### IMPORTANT: How To Develop/A User's Guide <a name="howto"></a>
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+* Modularize as much as possible! If your function is more than ~20-30 lines, it should likely be modularized (eg. make a smaller function for any repeated code or stand-alone operations).
+* Use [type hints](https://docs.python.org/3/library/typing.html) and comment your code for legibility (a good example is the [numpy docs](https://numpydoc.readthedocs.io/en/latest/format.html)).
+* IPython is incredibly useful when developing in the command line. You can run it with `python -m IPython` and import functions you are developing. You can update these functions mid-development with `%autoreload` (see [autoreload](https://ipython.org/ipython-doc/3/config/extensions/autoreload.html) to test your changes somewhat like a Jupyter notebook.
+* `ipdb` is an excellent Python debugger that can also open up an interactive IPython session in the middle of your code, so you can print out values of variables, try new lines of code, etc. Add the line `ipdb.set_trace()` wherever you want to do this.
 
-## Suggestions for a good README
+#### Useful Git Commands <a name="git"></a>
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Git is a tool for version control and software storage.
+The repository is stored online (the remote) as well as locally on your development computer.
+As you are developing your local code, "committing" allows you to save and track changes made only by you.
+"Pulling" (eg. updating your local code with changes in the remote) and "pushing" (sharing your local changes with the remote) allow your local machine to interact with the online repository.
+The default online repository is called the "origin" and the default branch is `master`.
 
-## Name
-Choose a self-explaining name for your project.
+The development flow should be as follows:
+* If there is a feature you'd like to add to the code, open up a [git issue](https://docs.gitlab.com/ee/user/project/issues/) and create a feature branch matching the issue
+* Work on your branch until the feature is implemented. **Commit frequently** and give descriptive commit messages! Eg. `git add MYFILENAME.py` for changes to save, and `git commit -m "Added new plot X, fixed bug in Y, clean up and reformatting"`
+* Create a [merge request](https://docs.gitlab.com/ee/user/project/merge_requests/) (MR) into `master`, review your changes thoroughly, and [request review](https://docs.gitlab.com/ee/user/project/merge_requests/reviews/) from someone else (it's always best if more than one person is looking at your code!). **For approvers**, you can and should [leave comments](https://docs.gitlab.com/ee/user/discussions/) on a merge request if something is not clear
+* Merge your code once approved
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Other notes
+* Make a ["tag"](https://gitlab.cern.ch/feb2/feb2-analysis/-/tags) of master whenever the code is at a stable point (for example, after a LAr Week presentation or summary of results).
+* **Pull and merge master** whenever you open a shell, or when you hear of useful changes. `git pull`; `git merge origin master`
+    * On your first push to remote... `git push -u origin <YOUR_BRANCH>`
+    * If you see "CONFLICT" and `Automatic merge failed; fix conflicts and then commit the result.`, it means that Git couldn't decide whether to save the remote or local code. Open the conflicted files and search for `HEAD`: you will find both versions in line, and you can modify the text file to pick which code should remain. Do a `git add` and `git commit` to resolve conflicts upstream.
+* You can use the website interface to create MRs or use the [GitLab CLI](https://docs.gitlab.com/ee/editor_extensions/gitlab_cli/)
+* You can share small pieces of code or ideas with others via [GitLab Snippets](https://docs.gitlab.com/ee/user/snippets.html)
