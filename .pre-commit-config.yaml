@@ -21,4 +21,3 @@ repos:
     # Run the formatter.
     - id: ruff-format
       args: [ --line-length=120 ]
-

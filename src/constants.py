@@ -3,6 +3,10 @@
 
 # Other things such as calo end, etc.
 
+ECAL_ETAS = {0: [], 1: [], 2: []}
+
+ECAL_PHIS = {0: [], 1: [], 2: []}
+
 SUPERCLUSTER_TOPO_IDXS = [
     "supercluster_topos",
 ]

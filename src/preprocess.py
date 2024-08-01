@@ -27,6 +27,9 @@ def _apply_supercluster_mask(arr: ak.Array, *args) -> tuple[ak.Array, ...]:
     This applies this selection on both arr and any arrays passed to
     args. This is because we need to apply it to both the superclusters
     AND the supercluster_topo_idxs
+
+    NOTE: Check how track PDGID is determined.
+
     """
     mask = (arr.pdgid == 11) | (arr.pdgid == -11)
     return (arr[mask], *[arg[mask] for arg in args])
@@ -41,9 +44,10 @@ def _make_supercluster(supercluster_topo_idx: ak.Array, superclusters: ak.Array,
     # We should also include track level variables, i.e. which is the seed track,
     # a list of all tracks within a given deltaR of the supercluster, etc.
     # Also include the cell idx for each cell as a tuple (i, j, layer)
-    ...
+    cells_in_superclusters = utils.get_cells_in_superclusters(supercluster_topo_idx, cells)
+    # TODO: Make supercluster class objects
 
-    utils.get_cells_in_superclusters(supercluster_topo_idx, cells)
+    return cells_in_superclusters
 
 
 # ---
