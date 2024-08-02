@@ -4,6 +4,7 @@ import uproot
 from pathlib import Path
 from constants import SUPERCLUSTER_TOPO_IDXS, SUPERCLUSTER_VARS, TRACK_VARS, CELL_VARS
 import utils
+from supercluster import SuperCluster
 
 # Includes all pre-processing functions
 # Applying any fiducial selection cuts
@@ -36,18 +37,32 @@ def _apply_supercluster_mask(arr: ak.Array, *args) -> tuple[ak.Array, ...]:
 
 
 # ---
-def _make_supercluster(supercluster_topo_idx: ak.Array, superclusters: ak.Array, tracks: ak.Array, cells: ak.Array):
-    # Need to define supercluster object that contains every cell in the supercluster
-    # with their associated cell level variables, as well as global supercluster variables
-    # such as the energy of the cluster, which event number it corresponds to (or an array of
-    # superclusters per event), and the shower shapes for the supercluster.
-    # We should also include track level variables, i.e. which is the seed track,
-    # a list of all tracks within a given deltaR of the supercluster, etc.
-    # Also include the cell idx for each cell as a tuple (i, j, layer)
-    cells_in_superclusters = utils.get_cells_in_superclusters(supercluster_topo_idx, cells)
-    # TODO: Make supercluster class objects
+def _make_superclusters(supercluster_topo_idx: ak.Array, superclusters: ak.Array, tracks: ak.Array, cells: ak.Array):
+    """
+    Defines supercluster object that contains every cell in the supercluster as an
+    array field. You can access the cells from the object returned from this function
+    by `superclusters.cells`. This also uses the SuperCluster class to give additional
+    behaviors to the supercluster object. For example, you can calculate the shower shapes
+    for the clusters by running (using f3 as an example), `superclusters.f3()`.
 
-    return cells_in_superclusters
+    Currently, this object is still organized as events instead of being flattened into
+    just the superclusters.
+
+    We should include track level variables, i.e. which is the seed track,
+    a list of all tracks within a given deltaR of the supercluster, etc.
+
+    NOTE: We still need to figure out how to efficiently index the cells.
+    """
+    cells_in_superclusters = utils.get_cells_in_superclusters(supercluster_topo_idx, cells)
+
+    superclusters_with_cells = ak.zip(
+        {var: superclusters[var] for var in superclusters.fields} | {"cells": cells_in_superclusters},
+        depth_limit=1,
+        with_name="supercluster",
+    )
+    ak.behavior["*", "supercluster"] = SuperCluster
+
+    return superclusters_with_cells
 
 
 # ---
