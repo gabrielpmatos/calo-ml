@@ -10,8 +10,42 @@ import awkward as ak
 
 
 class SuperCluster(ak.Array):
-    def showershape(self): ...
+    """
+    Awkward array class wrapper for supercluster objects.
 
-    def some_other_function(self): ...
+    Shower shapes are defined in table 1 of https://arxiv.org/abs/1908.00005
+    """
 
-    def deltaR_track(self, track_arr): ...
+    def R_had(self): ...
+
+    def f3(self):
+        """
+        Ratio of the energy in the third layer to the total energy in the EM calorimeter
+        """
+        return ak.sum(self.cells.e[self.cells.layer == 2], axis=-1) / ak.sum(self.cells.e, axis=-1)
+
+    def R_eta(self): ...
+
+    def w_eta2(self): ...
+
+    def R_phi(self): ...
+
+    def w_stot(self): ...
+
+    def w_s3(self): ...
+
+    def f_side(self): ...
+
+    def dE_s(self): ...
+
+    def E_ratio(self): ...
+
+    def f1(self):
+        """
+        Ratio of the energy in the first layer to the total energy in the EM calorimeter
+        """
+        return ak.sum(self.cells.e[self.cells.layer == 0], axis=-1) / ak.sum(self.cells.e, axis=-1)
+
+
+# NOTE: we can (maybe?) create electron and photon supercluster classes that inherit
+# from the above since they have different shower shape variables.
