@@ -1,5 +1,7 @@
 import awkward as ak
 
+from functools import cached_property
+
 # Supercluster class including functions
 # to calculate shower shapes from a supercluster
 # array record
@@ -16,9 +18,16 @@ class SuperCluster(ak.Array):
     Shower shapes are defined in table 1 of https://arxiv.org/abs/1908.00005
     """
 
+    @cached_property
+    def max_E_cell(self) -> ak.Array:
+        """
+        Returns cell object with maximum energy deposited. This is cached because it's called a lot.
+        """
+        return ak.flatten(self.cells, axis=-1)[ak.argmax(self.cells.e, axis=-1)]
+
     def R_had(self): ...
 
-    def f3(self):
+    def f3(self) -> ak.Array:
         """
         Ratio of the energy in the third layer to the total energy in the EM calorimeter
         """
@@ -40,7 +49,7 @@ class SuperCluster(ak.Array):
 
     def E_ratio(self): ...
 
-    def f1(self):
+    def f1(self) -> ak.Array:
         """
         Ratio of the energy in the first layer to the total energy in the EM calorimeter
         """
