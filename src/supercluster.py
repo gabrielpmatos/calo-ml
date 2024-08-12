@@ -23,7 +23,7 @@ class SuperCluster(ak.Array):
         """
         Returns cell object with maximum energy deposited. This is cached because it's called a lot.
         """
-        return ak.flatten(self.cells, axis=-1)[ak.argmax(self.cells.e, axis=-1)]
+        return self.cells[ak.argsort(self.cells.e, ascending=False, axis=-1)][:,:, 0]
 
     def R_had(self): ...
 
