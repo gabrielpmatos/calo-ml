@@ -1,0 +1,144 @@
+import awkward as ak
+import numba as nb
+
+from constants import ECAL_DX, ECAL_DY
+
+
+# ---
+def max_e_cell(cells) -> ak.Array:
+    """
+    Returns cell object with highest energy in the given cell array.
+    """
+    return ak.flatten(cells[ak.argmax(cells.e, axis=-1, keepdims=True)])
+
+
+# ---
+def second_local_max_e_cell(cells) -> ak.Array:
+    """
+    Returns cell object with the second highest energy in the given cell array.
+    This is a local max used in the shower shapes of ECAL1, so it ensures that:
+
+    1) The cell is not the max energy strip cell
+    2) The adjacent left and right cells of the second max have lower energy than the second max
+    3) The second max strip is at least one strip away from the max energy strip cell
+    """
+    max_cell = max_e_cell(cells)
+
+    # Sort cells in eta to make getting adjacent cells easier
+    sorted_cells = cells[ak.argsort(cells.x, axis=-1)]
+
+    return ak.zip(
+        dict(zip(("x", "y", "e"), _second_local_max_e_cell(sorted_cells.x, sorted_cells.y, sorted_cells.e, max_cell.e)))
+    )
+
+
+# ---
+def min_e_cell(cells) -> ak.Array:
+    """
+    Returns cell object with the minimum energy in the given cell array.
+    """
+    return ak.min(cells.e, axis=-1)
+    # return ak.flatten(cells[ak.argmin(cells.e, axis=-1, keepdims=True)])
+
+
+# ---
+def cells_in_window(cells, max_cell, layer: int, window: tuple[int, int]):
+    """
+    Calculates cells in window around max cell in units of the specified layer.
+    TODO: allow for only eta/phi selection to be applied.
+    """
+    DX, DY = ECAL_DX[layer - 1], ECAL_DY[layer - 1]
+    NX, NY = window[0] / 2, window[1] / 2
+    eta_selection = ((max_cell.x - NX * DX) <= cells.x) & (cells.x <= (max_cell.x + NX * DX))
+    phi_selection = ((max_cell.y - NY * DY) <= cells.y) & (cells.y <= (max_cell.y + NY * DY))
+    return cells[eta_selection & phi_selection]
+
+
+# ---
+def merge_cells_in_phi(cells):
+    return ak.zip(dict(zip(("x", "y", "e"), _merge_cells_in_phi(cells.x, cells.y, cells.e))))
+
+
+"""
+Just-in-time compiled helper functions.
+"""
+
+
+# ---
+@nb.jit(nopython=True, parallel=True, boundscheck=True)
+def _second_local_max_e_cell(ceta: ak.Array, cphi: ak.Array, ce: ak.Array, max_cell_e: ak.Array):
+    """
+    Find second local maximum. If a second local maximum doesn't exist, fill eta, phi
+    position with -9999 and sets energy to 0.
+    """
+    nevents = len(ce)
+    seceta = [-9999.0] * nevents
+    secphi = [-9999.0] * nevents
+    sece = [0.0] * nevents
+
+    for i in nb.prange(nevents):
+        ncells = len(ce[i])
+
+        for j in range(1, ncells - 1):
+            eta = ceta[i][j]
+            phi = cphi[i][j]
+            e = ce[i][j]
+
+            eleft = ce[i][j - 1]
+            eright = ce[i][j + 1]
+
+            # Ensures you are at a local max that's not the maximum energy cell
+            if (e > eleft) and (e > eright) and (e < max_cell_e[i]):
+                seceta[i] = eta
+                secphi[i] = phi
+                sece[i] = e
+
+    return seceta, secphi, sece
+
+
+# ---
+@nb.jit(nopython=True, parallel=True, boundscheck=True)
+def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
+    """
+    Merge cells in phi direction
+    """
+
+    # Pre-allocates containers for merged cells of type list[list[int]]
+    nevents = len(ce)
+    meta = [[0.0]] * nevents
+    mphi = [[0.0]] * nevents
+    me = [[0.0]] * nevents
+
+    for i in nb.prange(nevents):
+        evt_ceta = []
+        evt_cphi = []
+        evt_ce = []
+
+        ncells = len(ce[i])
+        j = 0
+        while j < ncells:
+            eta = ceta[i][j]
+            phi = cphi[i][j]
+            e = ce[i][j]
+
+            k = j + 1
+            while k < ncells:
+                # If cells have the same eta, merge them
+                if ceta[i][k] == eta:
+                    e += ce[i][k]
+                    phi += cphi[i][k]
+                    k += 1
+                else:
+                    break
+
+            evt_ceta.append(eta)  # Keep same eta
+            evt_cphi.append(phi / (k - j))  # Average phi position
+            evt_ce.append(e)  # Combine energies
+
+            j = k
+
+        meta[i] = evt_ceta
+        mphi[i] = evt_cphi
+        me[i] = evt_ce
+
+    return meta, mphi, me
