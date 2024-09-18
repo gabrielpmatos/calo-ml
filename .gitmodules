@@ -1,0 +1,3 @@
+[submodule "g4-atlas-calorimeter"]
+	path = g4-atlas-calorimeter
+	url = https://github.com/gabrielpmatos/g4-atlas-calorimeter.git
