@@ -163,7 +163,7 @@ class CalorimeterCluster(ak.Array):
         X_TO_IDX = 1 / ECAL_DX[0]
 
         # Pick 20 strips centered around max
-        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(20, 2))
+        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(20, None))
 
         return np.sqrt(
             ak.sum(cells_in_window.e * ((cells_in_window.x - max_strips.x) * X_TO_IDX) ** 2, axis=-1)
@@ -181,7 +181,7 @@ class CalorimeterCluster(ak.Array):
         X_TO_IDX = 1 / ECAL_DX[0]
 
         # Pick 3 strips centered around max
-        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(3, 2))
+        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(3, None))
 
         return np.sqrt(
             ak.sum(cells_in_window.e * ((cells_in_window.x - max_strips.x) * X_TO_IDX) ** 2, axis=-1)
@@ -199,11 +199,11 @@ class CalorimeterCluster(ak.Array):
         max_strips = utils.max_e_cell(merged_strips)
 
         # E(+-3)
-        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(7, 2))
+        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(7, None))
         Epm3 = ak.sum(cells_in_window.e, axis=-1)
 
         # E(+-1)
-        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(3, 2))
+        cells_in_window = utils.cells_in_window(merged_strips, max_strips, layer=1, window=(3, None))
         Epm1 = ak.sum(cells_in_window.e, axis=-1)
 
         return (Epm3 / Epm1) - 1
@@ -236,7 +236,6 @@ class CalorimeterCluster(ak.Array):
         # Ak.mask fills events with no second max with None so we can still broadcast operations.
         # Here we replace None with zeros before returning.
         return ak.fill_none(second_max_strips.e - min_strips.e, value=0.0)
-        # return second_max_strips.e - min_strips
 
     def E_ratio(self):
         """
