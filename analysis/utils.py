@@ -93,7 +93,7 @@ def _second_local_max_e_cell(ceta: ak.Array, cphi: ak.Array, ce: ak.Array, max_c
             eright = ce[i][j + 1]
 
             # Ensures you are at a local max that's not the maximum energy cell
-            if (e > eleft) and (e > eright) and (e < max_cell_e[i]):
+            if (e > eleft) and (e > eright) and (e < max_cell_e[i]) and (e > sece[i]):
                 seceta[i] = eta
                 secphi[i] = phi
                 sece[i] = e
