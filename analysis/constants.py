@@ -8,6 +8,7 @@ NOTE: the segmentation and max phi/eta should go into a config file.
 
 # All in mm.
 CAL_SIZE = 144 * 16
+CAL_START = -1888.12
 ECAL_DX = [4.5, 36, 72]
 ECAL_DY = [144, 36, 36]
 HCAL_DX = [144, 144, 288]
@@ -46,6 +47,17 @@ PARTICLE_VARS = [  # in GeV
     "particle_py",
     "particle_pz",
     "particle_pdgId",
+]
+
+DAUGHTER_VARS = [  # in GeV
+    "daughter_x",
+    "daughter_y",
+    "daughter_z",
+    "daughter_e",
+    "daughter_px",
+    "daughter_py",
+    "daughter_pz",
+    "daughter_pdgId",
 ]
 
 CAL_VARS = [  # in GeV

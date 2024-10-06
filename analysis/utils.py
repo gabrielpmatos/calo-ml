@@ -9,7 +9,7 @@ def max_e_cell(cells) -> ak.Array:
     """
     Returns cell object with highest energy in the given cell array.
     """
-    return ak.flatten(cells[ak.argmax(cells.e, axis=-1, keepdims=True)])
+    return cells[ak.argmax(cells.e, axis=-1, keepdims=True)][:, 0]  # Flatten array w/out removing Nones
 
 
 # ---
@@ -37,20 +37,25 @@ def min_e_cell(cells) -> ak.Array:
     """
     Returns cell object with the minimum energy in the given cell array.
     """
-    return ak.min(cells.e, axis=-1)
-    # return ak.flatten(cells[ak.argmin(cells.e, axis=-1, keepdims=True)])
+    return cells[ak.argmin(cells.e, axis=-1, keepdims=True)][:, 0]
 
 
 # ---
 def cells_in_window(cells, max_cell, layer: int, window: tuple[int, int]):
     """
     Calculates cells in window around max cell in units of the specified layer.
-    TODO: allow for only eta/phi selection to be applied.
     """
     DX, DY = ECAL_DX[layer - 1], ECAL_DY[layer - 1]
-    NX, NY = window[0] / 2, window[1] / 2
-    eta_selection = ((max_cell.x - NX * DX) <= cells.x) & (cells.x <= (max_cell.x + NX * DX))
-    phi_selection = ((max_cell.y - NY * DY) <= cells.y) & (cells.y <= (max_cell.y + NY * DY))
+    eta_selection, phi_selection = (cells.e > -9999.0), (cells.e > -9999.0)  # All true selection
+
+    if window[0]:
+        NX = window[0] / 2
+        eta_selection = ((max_cell.x - NX * DX) <= cells.x) & (cells.x <= (max_cell.x + NX * DX))
+
+    if window[1]:
+        NY = window[1] / 2
+        phi_selection = ((max_cell.y - NY * DY) <= cells.y) & (cells.y <= (max_cell.y + NY * DY))
+
     return cells[eta_selection & phi_selection]
 
 
@@ -88,7 +93,7 @@ def _second_local_max_e_cell(ceta: ak.Array, cphi: ak.Array, ce: ak.Array, max_c
             eright = ce[i][j + 1]
 
             # Ensures you are at a local max that's not the maximum energy cell
-            if (e > eleft) and (e > eright) and (e < max_cell_e[i]):
+            if (e > eleft) and (e > eright) and (e < max_cell_e[i]) and (e > sece[i]):
                 seceta[i] = eta
                 secphi[i] = phi
                 sece[i] = e
@@ -100,7 +105,7 @@ def _second_local_max_e_cell(ceta: ak.Array, cphi: ak.Array, ce: ak.Array, max_c
 @nb.jit(nopython=True, parallel=True, boundscheck=True)
 def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
     """
-    Merge cells in phi direction
+    Merge cells in phi direction. Phi values are returned as 0.0.
     """
 
     # Pre-allocates containers for merged cells of type list[list[int]]
@@ -117,22 +122,19 @@ def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
         ncells = len(ce[i])
         j = 0
         while j < ncells:
-            eta = ceta[i][j]
-            phi = cphi[i][j]
-            e = ce[i][j]
+            eta, e = ceta[i][j], ce[i][j]
 
             k = j + 1
             while k < ncells:
                 # If cells have the same eta, merge them
                 if ceta[i][k] == eta:
                     e += ce[i][k]
-                    phi += cphi[i][k]
                     k += 1
                 else:
                     break
 
             evt_ceta.append(eta)  # Keep same eta
-            evt_cphi.append(phi / (k - j))  # Average phi position
+            evt_cphi.append(0.0)  # Set phis to zero
             evt_ce.append(e)  # Combine energies
 
             j = k
