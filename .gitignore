@@ -1,2 +1,7 @@
 *.root
 */__pycache__
+
+# Condor outputs
+*.log
+*.err
+*.out
