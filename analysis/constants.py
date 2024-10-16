@@ -31,6 +31,28 @@ _HCAL_Y = {f"ECAL{i+1}_Y": np.arange(-CAL_SIZE / 2, CAL_SIZE / 2, HCAL_DY[i]) fo
 SEGMENTATION = {**_ECAL_X, **_ECAL_Y, **_HCAL_X, **_HCAL_Y}
 
 """
+Shower shape variables
+"""
+
+shower_shapes = [
+
+    "R_had1",
+    "R_had",
+    "f3",
+    "R_eta",
+    "w_eta2",
+    "R_phi",
+    "w_stot",
+    "w_s3",
+    "f_side",
+    "dE_s",
+    "E_ratio",
+    "f1",
+
+]
+
+
+"""
 Branch variables for I/O.
 """
 
