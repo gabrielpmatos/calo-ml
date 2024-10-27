@@ -1,5 +1,6 @@
 # GENERATOR SETUP
 /gun/particle pi0
+/gun/energy 100 GeV
 /gun/number 1
 
 # VERBOSITY LEVELS

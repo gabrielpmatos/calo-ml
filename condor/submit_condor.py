@@ -12,19 +12,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-n", "--n_events", type=int, default=10000, help="Total number of events to generate.")
     parser.add_argument("-p", "--particle", default="e-", help="Particle to shoot from particle gun.")
+    parser.add_argument("-e", "--energy", default=50, help="Particle energy to generate from particle gun (in GeV).")
     parser.add_argument("-o", "--out_prefix", help="Output file prefix.")
 
     options = parser.parse_args()
 
     # Collects arguments
-    if options.particle not in ["e-", "e+", "gamma", "pi0"]:
-        raise ValueError("Please select a valid particle from [e-, e+, gamma, pi0].")
+    if options.particle not in ["e-", "e+", "gamma", "pi0", "Zd"]:
+        raise ValueError("Please select a valid particle from [e-, e+, gamma, pi0, Zd].")
 
     if options.out_prefix is None:
         raise ValueError("You must provide an output file prefix.")
 
     n_events = options.n_events
     particle = options.particle
+    energy = options.energy
     out_prefix = options.out_prefix
     cwd = os.getcwd()
 
@@ -43,7 +45,7 @@ def main():
 
         # Condor arguments
         args = open("args.txt", "w")
-        os.system(f"echo '{batch_size} {particle} {seed} {out_prefix}_seed_{seed}_idx_{idx}' >> args.txt")
+        os.system(f"echo '{batch_size} {particle} {energy} {seed} {out_prefix}_seed_{seed}_idx_{idx}' >> args.txt")
         args.close()
 
         # Condor submit script
@@ -65,8 +67,8 @@ def main():
         os.system(f"echo 'transfer_output_files = {out_prefix}_seed_{seed}_idx_{idx}.root' >> submit.sub")
 
         # For UChicago Tier3 small jobs should run in the short queue
-        if batch_size < 2001:
-            os.system("""echo '+queue="short"' >> submit.sub""")
+        #if batch_size < 2001:
+        #    os.system("""echo '+queue="short"' >> submit.sub""")
 
         # Some additional node specs
         os.system("echo 'request_memory = 4GB' >> submit.sub")
