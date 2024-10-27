@@ -25,7 +25,7 @@ _ECAL_Y = {f"ECAL{i+1}_Y": np.arange(-CAL_SIZE / 2, CAL_SIZE / 2, ECAL_DY[i]) fo
 
 _HCAL_X = {f"HCAL{i+1}_X": np.arange(-CAL_SIZE / 2, CAL_SIZE / 2, HCAL_DX[i]) for i in range(0, 3)}
 
-_HCAL_Y = {f"ECAL{i+1}_Y": np.arange(-CAL_SIZE / 2, CAL_SIZE / 2, HCAL_DY[i]) for i in range(0, 3)}
+_HCAL_Y = {f"HCAL{i+1}_Y": np.arange(-CAL_SIZE / 2, CAL_SIZE / 2, HCAL_DY[i]) for i in range(0, 3)}
 
 # Combined into one dictionary.
 SEGMENTATION = {**_ECAL_X, **_ECAL_Y, **_HCAL_X, **_HCAL_Y}
