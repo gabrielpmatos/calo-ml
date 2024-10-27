@@ -11,13 +11,15 @@ from constants import shower_shapes
 from pathlib import Path
 
 def calculate_save_shower_shapes(infile: Path, outfile: Path):
-    cells, _, _, calo = preprocess._zip_events(infile, "physics")
+    cells, particles, _, calo = preprocess._zip_events(infile, "physics")
     clusters = preprocess._make_cluster(cells, calo)
     
     out_tree = {}
     for shower_shape in shower_shapes:
         values = getattr(clusters, shower_shape)()
         out_tree[shower_shape] = np.asarray(ak.fill_none(values, np.nan))
+
+    out_tree["particle_e"] = np.asarray(ak.flatten(particles.e))
 
     with uproot.recreate(outfile) as f:
         f["shower_shapes"] = out_tree
