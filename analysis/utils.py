@@ -144,3 +144,19 @@ def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
         me[i] = evt_ce
 
     return meta, mphi, me
+
+
+
+
+def delta_R(daughters: ak.Array) -> ak.Array:
+    daughters = daughters[..., :2]
+    daughter_0 = daughters[..., ...,1:]
+    daughter_1 = daughters[..., ...,:1]
+
+    phi_0 = np.atan(daughter_0.py/daughter_0.px)
+    eta_0 = np.atan((daughter_0.py/daughter_0.pz)/np.sin(phi_0))
+
+    phi_1 = np.atan(daughter_1.py/daughter_1.px)
+    eta_1 = np.atan((daughter_1.py/daughter_1.pz)/np.sin(phi_1))
+
+    return np.sqrt((phi_0 + phi_1)**2 + (eta_0 + eta_1)**2)
