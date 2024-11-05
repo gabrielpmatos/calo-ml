@@ -148,15 +148,22 @@ def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
 
 
 
+def eta_from_p(array: ak.Array) -> ak.Array:
+    '''
+    calculate the opening angle in x from the momentum
+    '''
+    return np.atan((array.px/array.pz))
+
+def phi_from_p(array: ak.Array) -> ak.Array:
+    '''
+    calculate the opening angle in y from the momentum
+    '''
+    return np.atan((array.py/array.pz))
+
 def delta_R(daughters: ak.Array) -> ak.Array:
-    daughters = daughters[..., :2]
-    daughter_0 = daughters[..., ...,1:]
-    daughter_1 = daughters[..., ...,:1]
+    daughters = daughters[..., :2]      # only take the first two daughters
+    daughter_0 = daughters[..., ...,1:] # take the first daughter
+    daughter_1 = daughters[..., ...,:1] # take the second daughter
 
-    phi_0 = np.atan(daughter_0.py/daughter_0.px)
-    eta_0 = np.atan((daughter_0.py/daughter_0.pz)/np.sin(phi_0))
-
-    phi_1 = np.atan(daughter_1.py/daughter_1.px)
-    eta_1 = np.atan((daughter_1.py/daughter_1.pz)/np.sin(phi_1))
-
-    return np.sqrt((phi_0 + phi_1)**2 + (eta_0 + eta_1)**2)
+    #note: we add the angle, instead of subtracting like ATLAS becuase of diffrence in calulation of angles
+    return np.sqrt((phi_from_p(daughter_0) + phi_from_p(daughter_1))**2 + (eta_from_p(daughter_0) + eta_from_p(daughter_1))**2)
