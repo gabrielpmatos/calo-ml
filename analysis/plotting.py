@@ -10,9 +10,9 @@ from constants import CELL_VARS, PARTICLE_VARS, DAUGHTER_VARS, CAL_VARS
 from cluster import CalorimeterCluster
 
 class Plotting:
-    def __init__(self, file_path):
+    def __init__(self, file_path, tree = "physics"):
         path = Path(file_path)
-        self.cells, self.parents, self.daughters, self.calo = preprocess._zip_events(path, "physics")
+        self.cells, self.parents, self.daughters, self.calo = preprocess._zip_events(path, tree)
         self.clusters = preprocess._make_cluster(self.cells, self.calo)
 
 
@@ -350,8 +350,10 @@ class Plotting:
         min_y = min(layer1.y.to_numpy()) #- 72
         max_y = max(layer1.y.to_numpy()) #+ 72
 
-        x_bins = (max_x - min_x) / 4.5
-        y_bins = (max_y - min_y) / 144
+        x_bins = abs(max_x - min_x) / 4.5
+        y_bins = abs(max_y - min_y) / 144
+        if x_bins == 0: x_bins = 3
+        if y_bins == 0: y_bins = 3
 
         if ax is None:
             fig, ax = plt.subplots()
@@ -376,8 +378,10 @@ class Plotting:
         min_y = min(layer2.y.to_numpy()) #- 18
         max_y = max(layer2.y.to_numpy()) #+ 18
 
-        x_bins = (max_x - min_x) / 36
-        y_bins = (max_y - min_y) / 36
+        x_bins = abs(max_x - min_x) / 36
+        y_bins = abs(max_y - min_y) / 36
+        if x_bins == 0: x_bins = 3
+        if y_bins == 0: y_bins = 3
         if ax is None:
             fig, ax = plt.subplots()
 
@@ -402,8 +406,12 @@ class Plotting:
         min_y = min(layer3.y.to_numpy()) - 18
         max_y = max(layer3.y.to_numpy()) + 18
 
-        x_bins = (max_x - min_x) / 72
-        y_bins = (max_y - min_y) / 36
+        x_bins = abs(max_x - min_x) / 72
+        y_bins = abs(max_y - min_y) / 36
+        if x_bins == 0: x_bins = 3
+        if y_bins == 0: y_bins = 3
+
+
         if ax is None:
             fig, ax = plt.subplots()
 
@@ -425,14 +433,16 @@ class Plotting:
         event = self.cells[event_number]
         layer4 = event[event.l == 4]
 
-        if len(layer4) != 0:
+        if len(layer4) > 1:
             min_x = min(layer4.x.to_numpy()) - 72
             max_x = max(layer4.x.to_numpy()) + 72
             min_y = min(layer4.y.to_numpy()) - 72
             max_y = max(layer4.y.to_numpy()) + 72
 
-            x_bins = (max_x - min_x) / 144
-            y_bins = (max_y - min_y) / 144
+            x_bins = abs(max_x - min_x) / 144
+            y_bins = abs(max_y - min_y) / 144
+  
+
             print(x_bins, y_bins)
 
         else:
@@ -472,15 +482,16 @@ class Plotting:
     def plot_layer5(self, event_number, ax=None, save_to_pdf = False, file = "layer5.pdf"):
         event = self.cells[event_number]
         layer5 = event[event.l == 5]
-        if len(layer5) != 0:
+        if len(layer5) > 1:
 
             min_x = min(layer5.x.to_numpy()) - 72
             max_x = max(layer5.x.to_numpy()) + 72
             min_y = min(layer5.y.to_numpy()) - 72
             max_y = max(layer5.y.to_numpy()) + 72
 
-            x_bins = (max_x - min_x) / 144
-            y_bins = (max_y - min_y) / 144
+            x_bins = abs(max_x - min_x) / 144
+            y_bins = abs(max_y - min_y) / 144
+
 
         else:
             min_x = -1152
@@ -520,14 +531,15 @@ class Plotting:
         event = self.cells[event_number]
         layer6 = event[event.l == 6]
 
-        if len(layer6) != 0:
+        if len(layer6) > 1:
             min_x = min(layer6.x.to_numpy()) - 144
             max_x = max(layer6.x.to_numpy()) + 144
             min_y = min(layer6.y.to_numpy()) - 144
             max_y = max(layer6.y.to_numpy()) + 144
 
-            x_bins = (max_x - min_x) / 288
-            y_bins = (max_y - min_y) / 288
+            x_bins = abs(max_x - min_x) / 288
+            y_bins = abs(max_y - min_y) / 288
+
 
         else:
             min_x = -1152
