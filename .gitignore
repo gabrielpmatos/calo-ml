@@ -1,5 +1,6 @@
 *.root
 */__pycache__
+/analysis/analysis
 
 # Condor outputs
 *.log
