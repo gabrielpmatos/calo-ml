@@ -12,14 +12,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-n", "--n_events", type=int, default=10000, help="Total number of events to generate.")
     parser.add_argument("-p", "--particle", default="e-", help="Particle to shoot from particle gun.")
+    parser.add_argument("-a", "--alp_mass", default=0.1, help="ALP mass to generate (in GeV).")
     parser.add_argument("-e", "--energy", default=50, help="Particle energy to generate from particle gun (in GeV).")
+    parser.add_argument("-s", "--seed", type=int, default=0, help="Random seed for the jobs.")
     parser.add_argument("-o", "--out_prefix", help="Output file prefix.")
 
     options = parser.parse_args()
 
     # Collects arguments
-    if options.particle not in ["e-", "e+", "gamma", "pi0", "Zd"]:
-        raise ValueError("Please select a valid particle from [e-, e+, gamma, pi0, Zd].")
+    if options.particle not in ["e-", "e+", "gamma", "pi0", "Zd", "ALP"]:
+        raise ValueError("Please select a valid particle from [e-, e+, gamma, pi0, Zd, ALP].")
 
     if options.out_prefix is None:
         raise ValueError("You must provide an output file prefix.")
@@ -27,6 +29,8 @@ def main():
     n_events = options.n_events
     particle = options.particle
     energy = options.energy
+    alp_mass = options.alp_mass
+    seed = options.seed
     out_prefix = options.out_prefix
     cwd = os.getcwd()
 
@@ -41,11 +45,10 @@ def main():
 
     for i, batch_size in enumerate(batches):
         idx = f"{i}".zfill(3)
-        seed = i # For now use index as seed 
 
         # Condor arguments
         args = open("args.txt", "w")
-        os.system(f"echo '{batch_size} {particle} {energy} {seed} {out_prefix}_seed_{seed}_idx_{idx}' >> args.txt")
+        os.system(f"echo '{batch_size} {particle} {energy} {alp_mass} {seed} {out_prefix}_seed_{seed}_idx_{idx}' >> args.txt")
         args.close()
 
         # Condor submit script
@@ -82,6 +85,8 @@ def main():
         os.system("condor_submit submit.sub")
         time.sleep(0.2)
 
+        # For each job increase seed by one
+        seed += 1
 
 if __name__ == "__main__":
     main()

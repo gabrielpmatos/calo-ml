@@ -1,1 +1,1 @@
-1000 pi0 99 pi0_uniform_seed_99_idx_099
+1000 gamma 60 0.1 82748 gamma_e_60_GeV_seed_82748_idx_499

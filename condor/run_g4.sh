@@ -4,8 +4,9 @@
 # Good reason to keep master up to date and clean!
 git clone -b master https://github.com/gabrielpmatos/g4-atlas-calorimeter.git
 STARTDIR=$PWD
-SEED=$1
-OUTFILE=$2
+ALP_MASS=$1
+SEED=$2
+OUTFILE=$3
 
 # Compile G4 ATLAS simulation
 cd g4-atlas-calorimeter
@@ -16,7 +17,8 @@ cmake ../ATLAS-simplified
 make
 
 # Run
-./CaloR -m $STARTDIR/macro.in \
+./CaloR -a $ALP_MASS \
+        -m $STARTDIR/macro.in \
         -s $SEED
 
 # Move file so condor can transfer

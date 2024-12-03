@@ -1,5 +1,6 @@
 import awkward as ak
 import numba as nb
+import numpy as np
 
 from constants import ECAL_DX, ECAL_DY
 
@@ -152,13 +153,13 @@ def eta_from_p(array: ak.Array) -> ak.Array:
     '''
     calculate the opening angle in x from the momentum
     '''
-    return np.atan((array.px/array.pz))
+    return np.arctan((array.px/array.pz))
 
 def phi_from_p(array: ak.Array) -> ak.Array:
     '''
     calculate the opening angle in y from the momentum
     '''
-    return np.atan((array.py/array.pz))
+    return np.arctan((array.py/array.pz))
 
 def delta_R(daughters: ak.Array) -> ak.Array:
     daughters = daughters[..., :2]      # only take the first two daughters

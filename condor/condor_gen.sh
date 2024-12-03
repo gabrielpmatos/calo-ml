@@ -4,8 +4,9 @@
 BATCHSIZE=$1
 PARTICLE=$2
 ENERGY=$3
-SEED=$4
-OUTFILE=$5
+ALP_MASS=$4
+SEED=$5
+OUTFILE=$6
 
 # Setup environment so we can run setupATLAS
 export ATLAS_LOCAL_ROOT_BASE=/cvmfs/atlas.cern.ch/repo/ATLASLocalRootBase
@@ -15,5 +16,5 @@ sed -i -e "s/\(beamOn \).*/\1${BATCHSIZE}/" macro.in
 sed -i -e "s/\(particle \).*/\1${PARTICLE}/" macro.in
 sed -i -e "s/\(energy \).*/\1${ENERGY} GeV/" macro.in
 
-source ${ATLAS_LOCAL_ROOT_BASE}/user/atlasLocalSetup.sh -c centos7 -m /data -r "source run_g4.sh ${SEED} ${OUTFILE}"
+source ${ATLAS_LOCAL_ROOT_BASE}/user/atlasLocalSetup.sh -c centos7 -m /data -r "source run_g4.sh ${ALP_MASS} ${SEED} ${OUTFILE}"
 

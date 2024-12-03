@@ -6,12 +6,14 @@ import uproot
 import numpy as np
 import awkward as ak
 import preprocess
+import utils
+import re
 
 from constants import shower_shapes
 from pathlib import Path
 
 def calculate_save_shower_shapes(infile: Path, outfile: Path):
-    cells, particles, _, calo = preprocess._zip_events(infile, "physics")
+    cells, particles, daughters, calo = preprocess._zip_events(infile, "physics")
     clusters = preprocess._make_cluster(cells, calo)
     
     out_tree = {}
@@ -20,6 +22,13 @@ def calculate_save_shower_shapes(infile: Path, outfile: Path):
         out_tree[shower_shape] = np.asarray(ak.fill_none(values, np.nan))
 
     out_tree["particle_e"] = np.asarray(ak.flatten(particles.e))
+    out_tree["particle_mass"] = out_tree["particle_e"] - 60.0
+
+    # FIXME: this doesn't really work
+    if len(daughters) == 0:
+        out_tree["daughter_dR"] = -9999*np.ones(len(particles))
+    else:
+        out_tree["daughter_dR"] = np.asarray(ak.flatten(utils.delta_R(daughters)))
 
     with uproot.recreate(outfile) as f:
         f["shower_shapes"] = out_tree
