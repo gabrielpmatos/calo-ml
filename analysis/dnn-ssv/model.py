@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 
 class DNN(nn.Module):
-    def __init__(self, layers, n_inputs, loss_func, device="cpu"):
+    def __init__(self, layers, n_inputs, device="cpu"):
         """
         Constructor for a simple DNN model
 
@@ -15,7 +15,7 @@ class DNN(nn.Module):
         n_inputs : int
             Number of input features.
 
-        device : string
+        device : str
             CPU or GPU device to use in training/evaluation. The default is CPU.
         """
 
@@ -43,9 +43,6 @@ class DNN(nn.Module):
 
         # Lastly, stack the layers with the nn.Sequential() function
         self.model_stack = nn.Sequential(*layer_list)
-
-        # Loss function
-        self.loss = loss_func
 
         # Specify the device
         self.device = device
