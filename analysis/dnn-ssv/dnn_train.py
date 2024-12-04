@@ -17,7 +17,7 @@ def train(X_train, Y_train, X_val, Y_val):
     model = DNN(layers=layers, n_inputs=n_inputs).to(device)
 
     # Training parameters
-    n_epochs = 5
+    n_epochs = 50
     batch_size = 5000
     learning_rate = 1e-3
     optimizer = optim.Adam(model.parameters(), lr=learning_rate)
