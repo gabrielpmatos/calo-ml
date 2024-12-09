@@ -7,6 +7,8 @@ from cluster import CalorimeterCluster
 
 ak.behavior["*", "cluster"] = CalorimeterCluster
 
+def zero_pad_ak_array(a: ak.Array, n_max: int):
+    return ak.fill_none(ak.pad_none(a, n_max, clip=True), 0) 
 
 # ---
 def _make_cluster(cells: ak.Array, calo: ak.Array):

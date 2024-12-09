@@ -33,11 +33,44 @@ def calculate_save_shower_shapes(infile: Path, outfile: Path):
     with uproot.recreate(outfile) as f:
         f["shower_shapes"] = out_tree
 
+def calculate_save_processed_cells(infile: Path, outfile: Path, n_cells_max: int):
+    # FIXME: should just initialize these in main
+    cells, particles, daughters, calo = preprocess._zip_events(infile, "physics")
+    clusters = preprocess._make_cluster(cells, calo)
+    
+    out_tree = {}
+
+    num_layers = 6 + 1 # One more layer for zero-padded outputs
+    bary_x, bary_y = clusters.barycenter()
+
+    if n_cells_max == -1:
+        n_cells_max = max(ak.count(clusters.cells, axis=1))
+
+    # Sort cells by energy
+    argsorted = ak.argsort(clusters.cells.e, axis=1, ascending=False)
+    cellsorted = clusters.cells[argsorted][:, : n_cells_max]
+
+    out_tree["cell_e"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.e / cellsorted.e[:, 0], n_cells_max))
+    out_tree["cell_x"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.x - bary_x, n_cells_max))
+    out_tree["cell_y"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.y - bary_y, n_cells_max))
+
+    cells_l = np.asarray(preprocess.zero_pad_ak_array(cellsorted.l, n_cells_max))
+    one_hot = np.eye(num_layers)[cells_l]
+
+    # Save all ECAL and HCAL1 layer information
+    for i in range(1, 5):
+        out_tree[f"cell_l{i}"] = one_hot[:, :, i]
+    
+    with uproot.recreate(outfile, compression=uproot.ZLIB(4)) as f:
+        f["cells"] = out_tree
+
 def main():
     # Parse arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("-i", "--infile", type=str, help="Input ROOT file with cell information.")
-    parser.add_argument("-o", "--outfile", type=str, default="out.root", help="Output file to save shower shapes.")
+    parser.add_argument("-o", "--outfile", type=str, default="out.root", help="Output file to save processed data.")
+    parser.add_argument("-p", "--processing_type", type=str, default="ssv", help="Processing type to do on the cell-level data. Options are ['ssv', 'cells'].")
+    parser.add_argument("-n", "--n_cells_max", type=int, default=-1, help="Max number of cells to include in output file.")
 
     options = parser.parse_args()
 
@@ -48,7 +81,10 @@ def main():
     infile = Path(options.infile)
     outfile = Path(options.outfile)
 
-    calculate_save_shower_shapes(infile, outfile)
+    if options.processing_type == "cells":
+        calculate_save_processed_cells(infile, outfile, options.n_cells_max)
+    else:
+        calculate_save_shower_shapes(infile, outfile)
 
 if __name__ == "__main__":
     main()
