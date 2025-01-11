@@ -1,5 +1,5 @@
 import uproot
-import torch
+#import torch
 import numpy as np
 import pandas as pd
 from sklearn.utils import shuffle
@@ -14,10 +14,19 @@ def np_to_torch(a: np.ndarray):
     return torch.tensor(a.astype(np.float32))
 
 def apply_scaling(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
+    """
+    We need to first "flatten" the array and then scale, otherwise the MinMaxScaler
+    sees each cell as an individual feature and does the scaling wrong :P
+    """
+    shape = a.shape
+    a = a.reshape(-1, 1)
+
     if do_fit: 
         scaler.fit(a)  
 
     a_scaled = scaler.transform(a)
+    a_scaled = a_scaled.reshape(shape)
+
     return a_scaled, scaler
 
 def save_scaler(scaler, arch_dir: str, model_name: str):
@@ -41,8 +50,8 @@ def load_cells(signal_path, background_path):
     signal_dict = signal_f.arrays(library="np")
     background_dict = background_f.arrays(library="np") 
 
-    signal_arrays = np.stack([arr for arr in signal_dict.values()], axis=1)
-    background_arrays = np.stack([arr for arr in background_dict.values()], axis=1)
+    signal_arrays = np.stack([arr for arr in signal_dict.values()], axis=-1)
+    background_arrays = np.stack([arr for arr in background_dict.values()], axis=-1)
 
     X = np.concatenate([signal_arrays, background_arrays], axis=0)
     Y = np.concatenate([np.ones(signal_arrays.shape[0]), np.zeros(background_arrays.shape[0])], axis=0)
@@ -106,7 +115,7 @@ def load_shower_shapes(signal_path, background_path, exclude_columns=[]):
 def train_test_val_split(X, Y, split_ratios=[0.8, 0.1, 0.1], random_state=42):
     train_ratio, test_ratio, val_ratio = split_ratios
     X_train, X_test, Y_train, Y_test = train_test_split(X, Y, test_size=(1-train_ratio), random_state=random_state)
-    X_val, X_test, Y_val, Y_test = train_test_split(X, Y, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
+    X_val, X_test, Y_val, Y_test = train_test_split(X_test, Y_test, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
 
     return X_train, Y_train, X_test, Y_test, X_val, Y_val
 
