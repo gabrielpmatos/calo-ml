@@ -1,94 +1,19 @@
 import argparse
 import os
-import numpy as np
-from model import ParticleFlowNetwork
-import torch 
-import torch.optim as optim
-import torch.nn.functional as F
-from tqdm import tqdm
+import json
+import tensorflow as tf
+import datetime as dt
+from sklearn.preprocessing import MinMaxScaler
+from model import PFN
 
-# FIXME Imports are funky right now...
 import sys
-sys.path.insert(1, '/data/gpmatos/calo_sim/calo-ml/analysis/dnn-ssv/')
+sys.path.insert(1, '/data/users/gpm2117/calo_sim/calo-ml/analysis/dnn-ssv/')
 
 import utils
 
-def train(X_train, Y_train, X_val, Y_val): 
-    # Model parameters
-    phi_layers = [100, 100]
-    F_layers = [100, 100]
-    n_inputs = 7
-    loss_func = torch.nn.CrossEntropyLoss()
-    device = "cpu"
-    model = ParticleFlowNetwork(n_inputs=n_inputs, 
-                                num_classes=2, 
-                                phi_layers=phi_layers,
-                                F_layers=F_layers).to(device)
+MODEL_DIR = "saved_models"
+MODEL_NAME = "pfn_pj_rereprocessed"
 
-    # Training parameters
-    n_epochs = 50
-    batch_size = 256
-    learning_rate = 1e-3
-    optimizer = optim.Adam(model.parameters(), lr=learning_rate)
-
-    # Saving training parameters
-    epochs = []
-    losses, losses_val = [], []
-
-    train_dataset = utils.inputs_to_dataloader(X_train, Y_train, batch_size=batch_size)
-    val_dataset = utils.inputs_to_dataloader(X_val, Y_val, batch_size=len(Y_val))
-
-    for epoch in tqdm(range(n_epochs), ascii=' >='):
-        losses_batch_per_e = []
-        model.train()
-
-        for batch_idx, data in enumerate(train_dataset):
-            batch_inputs, batch_labels = data
-            batch_inputs, batch_labels = batch_inputs.to(device), batch_labels.to(device)
-
-            # (Re)set gradients of all model parameters to zero.
-            optimizer.zero_grad()
-
-            # Calculate the predicted outputs of this batch
-            batch_outputs = model(batch_inputs)
-
-            # Calculate the loss
-            loss = loss_func(batch_outputs, batch_labels)
-
-            # Save the loss
-            losses_batch_per_e.append(loss.detach().cpu().numpy())
-            mean_loss = np.mean(losses_batch_per_e)
-
-            # Perform backpropagation.
-            loss.backward()
-
-            # Update the model parameters based on the gradients calculated during backpropagation.
-            optimizer.step()
-
-        epochs.append(epoch)
-        losses.append(mean_loss)
-
-        # Validation
-
-        # No backpropagation, make it faster.
-        with torch.no_grad():
-            # set the mode to eval
-            model.eval()
-            val_losses_batch_per_e = []
-
-            for batch_idx, data in enumerate(val_dataset):
-                batch_inputs, batch_labels = data
-                batch_inputs, batch_labels = batch_inputs.to(device), batch_labels.to(device)
-
-                batch_outputs = model(batch_inputs)
-                val_loss = loss_func(batch_outputs, batch_labels)
-                val_losses_batch_per_e.append(val_loss.detach().cpu().numpy())
-
-            mean_val_loss = np.mean(val_losses_batch_per_e)
-            losses_val.append(mean_val_loss)
-
-    return (epochs, losses, losses_val), model
-    
 def process_data(signal_path, background_path):
     """
     X, Y, _ = utils.load_shower_shapes(
@@ -105,40 +30,110 @@ def process_data(signal_path, background_path):
 
     X_train, Y_train, _, _, X_val, Y_val = utils.train_test_val_split(X, Y)
 
-    # Perform scaling for the two separate position channels
-    X_train[:, 1, :], scaler_x = utils.apply_scaling(X_train[:, 1, :], do_fit=True)
-    X_train[:, 2, :], scaler_y = utils.apply_scaling(X_train[:, 2, :], do_fit=True)
+    # Perform scaling for the energy and two separate position channels
+    X_train[:, :, 0], scaler_e = utils.apply_scaling(X_train[:, :, 0], do_fit=True)
+    X_train[:, :, 1], scaler_x = utils.apply_scaling(X_train[:, :, 1], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
+    X_train[:, :, 2], scaler_y = utils.apply_scaling(X_train[:, :, 2], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
 
-    X_val[:, 1, :], scaler_x = utils.apply_scaling(X_val[:, 1, :], scaler=scaler_x, do_fit=False)
-    X_val[:, 2, :], scaler_y = utils.apply_scaling(X_val[:, 2, :], scaler=scaler_y, do_fit=False)
+    X_val[:, :, 0], _ = utils.apply_scaling(X_val[:, :, 0], scaler=scaler_e, do_fit=False)
+    X_val[:, :, 1], _ = utils.apply_scaling(X_val[:, :, 1], scaler=scaler_x, do_fit=False)
+    X_val[:, :, 2], _ = utils.apply_scaling(X_val[:, :, 2], scaler=scaler_y, do_fit=False)
 
-    return X_train, Y_train, X_val, Y_val, scaler_x, scaler_y
+    Y_train = tf.keras.utils.to_categorical(Y_train, num_classes=2)
+    Y_val = tf.keras.utils.to_categorical(Y_val, num_classes=2)
+
+    return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y
+
+def train_iteration(model, X_train, Y_train,
+                    X_val, Y_val,
+                    lr, epochs,
+                    verbose=True):
+    """
+    model  - the tensorflow model to train
+    data   - tuple of (X_train, X_val, Y_train, Y_val)
+    lr     - learning rate (float)
+    epochs - number of epochs to train (int)
+    
+    Returns tf.keras.callbacks.History object
+    """    
+    print(f"\n=== Training with lr={lr} for {epochs} epochs [{dt.datetime.now()}] ===")
+    
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
+        loss=tf.keras.losses.CategoricalCrossentropy(from_logits=True),
+        metrics=["accuracy"]
+    )
+    fit_history = model.fit(x=X_train,
+                            y=Y_train,
+                            epochs=epochs,
+                            batch_size=512,
+                            validation_data=(X_val, Y_val),
+                            verbose=verbose)
+    
+    return fit_history.history
+
+def train_pfn(X_train, Y_train, X_val, Y_val):
+    Phi_sizes = (128,) * 4
+    F_sizes = (128,) * 4
+
+    _, n_cells, n_features = X_train.shape
+    n_outputs = Y_train.shape[1]
+
+    model = PFN(
+        n_features=n_features,
+        n_particles=n_cells,
+        n_outputs=n_outputs,
+        Phi_sizes=Phi_sizes,
+        F_sizes=F_sizes
+    )
+
+    model.summary()
+
+    print("Training model...")
+    hist = [
+        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-4, epochs=15),
+        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=1e-4, epochs=15),
+        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-5, epochs=15),
+        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=5e-6, epochs=10),
+        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-6, epochs=10)
+    ]
+
+    return model, hist
 
 def main():
+
     # Parse arguments
     parser = argparse.ArgumentParser()
     parser.add_argument("-s", "--signal", type=str, help="Input signal SSV file in (file_path):(ttree_name) format.")
     parser.add_argument("-b", "--background", type=str, help="Input background SSV file in (file_path):(ttree_name) format.")
-    parser.add_argument("-m", "--model_name", type=str, default="dnn", help="Name of model to save training.")
-    parser.add_argument("-a", "--arch_dir", type=str, default="./", help="Directory to save output.")
  
     options = parser.parse_args()
 
     signal_path = options.signal
     background_path = options.background
-    model_name = options.model_name
-    arch_dir = options.arch_dir
 
-    X_train, Y_train, X_val, Y_val, scaler_x, scaler_y = process_data(signal_path, background_path) 
-    results, trained_model = train(X_train, Y_train, X_val, Y_val)
+    X_train, Y_train, X_val, Y_val, scaler_e, scaler_x, scaler_y = process_data(signal_path, background_path) 
+    model, hist = train_pfn(X_train, Y_train, X_val, Y_val)
 
-    if not os.path.exists(arch_dir):
-        os.makedirs(arch_dir)
+    if not os.path.exists(MODEL_DIR):
+        os.makedirs(MODEL_DIR)
 
-    utils.save_scaler(scaler_x, arch_dir, model_name + "_x")
-    utils.save_scaler(scaler_y, arch_dir, model_name + "_y")
-    utils.save_model(trained_model, arch_dir, model_name)
-    utils.save_training_results(*results, arch_dir, model_name)
+    utils.save_scaler(scaler_e, MODEL_DIR, MODEL_NAME + "_e")
+    utils.save_scaler(scaler_x, MODEL_DIR, MODEL_NAME + "_x")
+    utils.save_scaler(scaler_y, MODEL_DIR, MODEL_NAME + "_y")
+
+    full_hist = {}
+    for key in ["loss", "val_loss", "accuracy", "val_accuracy"]:
+        full_hist[key] = []
+        for hist_part in hist:
+            full_hist[key].extend(hist_part[key])
+    with open(f"{MODEL_DIR}/{MODEL_NAME}_train_history.json", "w") as fout:
+        json.dump(full_hist, fout)
+
+    model_save_path = f"{MODEL_DIR}/{MODEL_NAME}"
+    print(f"Saving model to {model_save_path}...")
+    model.save(model_save_path)
+
 
 if __name__ == "__main__":
     main()
