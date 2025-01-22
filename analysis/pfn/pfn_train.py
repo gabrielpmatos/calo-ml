@@ -44,10 +44,9 @@ def process_data(signal_path, background_path):
 
     return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y
 
-def train_iteration(model, X_train, Y_train,
-                    X_val, Y_val,
-                    lr, epochs,
-                    verbose=True):
+def train_iteration(model, X_train, Y_train, X_val, Y_val,
+                    lr, batch_size, RLRpatience, ESpatience, RLRfactor, 
+                    epochs=75, verbose=True):
     """
     model  - the tensorflow model to train
     data   - tuple of (X_train, X_val, Y_train, Y_val)
@@ -63,18 +62,40 @@ def train_iteration(model, X_train, Y_train,
         loss=tf.keras.losses.CategoricalCrossentropy(from_logits=True),
         metrics=["accuracy"]
     )
+    callbacks = [
+        tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=RLRfactor, patience=RLRpatience, min_lr=1e-6, verbose=1),
+        tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=ESpatience, restore_best_weights=True, verbose=1)
+    ]
+    
     fit_history = model.fit(x=X_train,
                             y=Y_train,
                             epochs=epochs,
-                            batch_size=512,
+                            batch_size=batch_size,
                             validation_data=(X_val, Y_val),
+                            callbacks=callbacks,
                             verbose=verbose)
     
     return fit_history.history
 
-def train_pfn(X_train, Y_train, X_val, Y_val):
-    Phi_sizes = (128,) * 4
-    F_sizes = (128,) * 4
+def train_pfn(X_train, Y_train, X_val, Y_val,
+                depth, width, epochs,
+                lr, batch_size, RLR_patience, ES_patience, RLR_factor, 
+                verbose=True):
+    """
+    data             - tuple of (X_train, X_val, Y_train, Y_val)
+    PFN arch         - defined by depth and width
+    epochs           - number of epochs to train
+    lr               - learning rate (float)
+    batch_size       - batch size (int)
+    RLR_patience     - patience parameter for ReduceLROnPlateau callback (int)
+    ES_patience      - patience parameter for EarlyStopping callback (int)
+    RLR_factor       - Factor to reduce lr for ReduceLROnPlateau (float)
+    epochs           - number of epochs to train (int)
+
+    Returns tf.keras.callbacks.History object
+    """
+    Phi_sizes = (width,) * depth
+    F_sizes = (width,) * depth
 
     _, n_cells, n_features = X_train.shape
     n_outputs = Y_train.shape[1]
@@ -89,16 +110,27 @@ def train_pfn(X_train, Y_train, X_val, Y_val):
 
     model.summary()
 
-    print("Training model...")
-    hist = [
-        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-4, epochs=15),
-        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=1e-4, epochs=15),
-        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-5, epochs=15),
-        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=5e-6, epochs=10),
-        train_iteration(model, X_train, Y_train, X_val, Y_val, lr=2e-6, epochs=10)
+    print(f"\n=== Training with lr={lr} for {epochs} epochs [{dt.datetime.now()}] ===")
+    
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
+        loss=tf.keras.losses.CategoricalCrossentropy(from_logits=True),
+        metrics=["accuracy"]
+    )
+    callbacks = [
+        tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=RLRfactor, patience=RLRpatience, min_lr=1e-6, verbose=1),
+        tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=ESpatience, restore_best_weights=True, verbose=1)
     ]
-
-    return model, hist
+    
+    fit_history = model.fit(x=X_train,
+                            y=Y_train,
+                            epochs=epochs,
+                            batch_size=batch_size,
+                            validation_data=(X_val, Y_val),
+                            callbacks=callbacks,
+                            verbose=verbose)
+    
+    return model, fit_history.history
 
 def main():
 
@@ -106,14 +138,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("-s", "--signal", type=str, help="Input signal SSV file in (file_path):(ttree_name) format.")
     parser.add_argument("-b", "--background", type=str, help="Input background SSV file in (file_path):(ttree_name) format.")
+    parser.add_argument("-depth", "--depth", type=int, help="PFN Depth (default 4)", default=4)
+    parser.add_argument("-width", "--F_width", type=int, help="PFN widths for Phi and F (default 128)", default=128)
+    parser.add_argument("-epochs", "--epochs", type=int, help="Number of epochs (default 75)", default=75)
+    parser.add_argument("-lr", "--learning_rate", type=float, help="Initial learning rate for PFN (default 2e-4)", default=2e-4)
+    parser.add_argument("-bs", "--batch_size", type=int, help="Batch Size (default 512)", default=512)
+    parser.add_argument("-RLRpat", "--RLR_patience", type=int, help="Patience parameter for ReduceLROnPlateau callback (default 5)", default=5)
+    parser.add_argument("-ESpat", "--ES_patience", type=int, help="Patience parameter for EarlyStopping callback (default 10)", default=10)
+    parser.add_argument("-RLRfact", "--RLR_factor", type=float, help="Factor to reduce lr for ReduceLROnPlateau (default 0.5)", default=0.5)
  
     options = parser.parse_args()
 
     signal_path = options.signal
     background_path = options.background
+    depth = options.depth
+    width = options.width
+    epochs = options.epochs
+    lr = options.lr
+    batch_size = options.batch_size
+    RLR_patience = options.RLR_patience
+    ES_patience = options.ES_patience
+    RLR_factor = options.RLR_factor
 
     X_train, Y_train, X_val, Y_val, scaler_e, scaler_x, scaler_y = process_data(signal_path, background_path) 
-    model, hist = train_pfn(X_train, Y_train, X_val, Y_val)
+    model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
+                             depth, width, epochs,
+                             lr, batch_size, RLR_patience, ES_patience, RLR_factor)
 
     if not os.path.exists(MODEL_DIR):
         os.makedirs(MODEL_DIR)
