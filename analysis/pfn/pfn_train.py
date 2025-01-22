@@ -7,7 +7,7 @@ from sklearn.preprocessing import MinMaxScaler
 from model import PFN
 
 import sys
-sys.path.insert(1, '/data/users/gpm2117/calo_sim/calo-ml/analysis/dnn-ssv/')
+sys.path.insert(1, '../')
 
 import utils
 
@@ -118,8 +118,8 @@ def train_pfn(X_train, Y_train, X_val, Y_val,
         metrics=["accuracy"]
     )
     callbacks = [
-        tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=RLRfactor, patience=RLRpatience, min_lr=1e-6, verbose=1),
-        tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=ESpatience, restore_best_weights=True, verbose=1)
+        tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=RLR_factor, patience=RLR_patience, min_lr=1e-6, verbose=1),
+        tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=ES_patience, restore_best_weights=True, verbose=1)
     ]
     
     fit_history = model.fit(x=X_train,
@@ -139,7 +139,7 @@ def main():
     parser.add_argument("-s", "--signal", type=str, help="Input signal SSV file in (file_path):(ttree_name) format.")
     parser.add_argument("-b", "--background", type=str, help="Input background SSV file in (file_path):(ttree_name) format.")
     parser.add_argument("-depth", "--depth", type=int, help="PFN Depth (default 4)", default=4)
-    parser.add_argument("-width", "--F_width", type=int, help="PFN widths for Phi and F (default 128)", default=128)
+    parser.add_argument("-width", "--width", type=int, help="PFN widths for Phi and F (default 128)", default=128)
     parser.add_argument("-epochs", "--epochs", type=int, help="Number of epochs (default 75)", default=75)
     parser.add_argument("-lr", "--learning_rate", type=float, help="Initial learning rate for PFN (default 2e-4)", default=2e-4)
     parser.add_argument("-bs", "--batch_size", type=int, help="Batch Size (default 512)", default=512)
@@ -154,7 +154,7 @@ def main():
     depth = options.depth
     width = options.width
     epochs = options.epochs
-    lr = options.lr
+    lr = options.learning_rate
     batch_size = options.batch_size
     RLR_patience = options.RLR_patience
     ES_patience = options.ES_patience
