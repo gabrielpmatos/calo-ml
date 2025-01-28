@@ -12,7 +12,6 @@ sys.path.insert(1, '../')
 import utils
 
 MODEL_DIR = "saved_models"
-MODEL_NAME = "pfn_pj_rereprocessed"
 
 def process_data(signal_path, background_path):
     """
@@ -146,6 +145,7 @@ def main():
     parser.add_argument("-RLRpat", "--RLR_patience", type=int, help="Patience parameter for ReduceLROnPlateau callback (default 5)", default=5)
     parser.add_argument("-ESpat", "--ES_patience", type=int, help="Patience parameter for EarlyStopping callback (default 10)", default=10)
     parser.add_argument("-RLRfact", "--RLR_factor", type=float, help="Factor to reduce lr for ReduceLROnPlateau (default 0.5)", default=0.5)
+    parser.add_argument("-flag", "--flag", type=str, help="Flag for savefile name", default="")
  
     options = parser.parse_args()
 
@@ -159,25 +159,29 @@ def main():
     RLR_patience = options.RLR_patience
     ES_patience = options.ES_patience
     RLR_factor = options.RLR_factor
+    flag = options.flag
 
     X_train, Y_train, X_val, Y_val, scaler_e, scaler_x, scaler_y = process_data(signal_path, background_path) 
     model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
                              depth, width, epochs,
                              lr, batch_size, RLR_patience, ES_patience, RLR_factor)
 
+    MODEL_NAME = f"{flag}_depth{depth}_width{width}_epochs{epochs}_lr{lr}_bs{batch_size}_RLRpat{RLR_patience}_ESpat{ES_patience}_RLRfact{RLR_factor}"
+    
     if not os.path.exists(MODEL_DIR):
         os.makedirs(MODEL_DIR)
+    if not os.path.exists(f"{MODEL_DIR}/{MODEL_NAME}"):
+        os.makedirs(f"{MODEL_DIR}/{MODEL_NAME}")
 
-    utils.save_scaler(scaler_e, MODEL_DIR, MODEL_NAME + "_e")
-    utils.save_scaler(scaler_x, MODEL_DIR, MODEL_NAME + "_x")
-    utils.save_scaler(scaler_y, MODEL_DIR, MODEL_NAME + "_y")
+    utils.save_scaler(scaler_x, f"{MODEL_DIR}/{MODEL_NAME}", "x")
+    utils.save_scaler(scaler_e, f"{MODEL_DIR}/{MODEL_NAME}", "e")
+    utils.save_scaler(scaler_y, f"{MODEL_DIR}/{MODEL_NAME}", "y")
 
     full_hist = {}
     for key in ["loss", "val_loss", "accuracy", "val_accuracy"]:
         full_hist[key] = []
-        for hist_part in hist:
-            full_hist[key].extend(hist_part[key])
-    with open(f"{MODEL_DIR}/{MODEL_NAME}_train_history.json", "w") as fout:
+        full_hist[key].extend(hist[key])
+    with open(f"{MODEL_DIR}/{MODEL_NAME}/train_history.json", "w") as fout:
         json.dump(full_hist, fout)
 
     model_save_path = f"{MODEL_DIR}/{MODEL_NAME}"
