@@ -5,10 +5,6 @@ import tensorflow as tf
 import datetime as dt
 from sklearn.preprocessing import MinMaxScaler
 from model import PFN
-
-import sys
-sys.path.insert(1, '../')
-
 import utils
 
 MODEL_DIR = "saved_models"
