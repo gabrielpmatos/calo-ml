@@ -93,3 +93,8 @@ Files here (just test against these):
 	1. I need to fix that double for loop
 	2. Refactor the existing code to be in scripts, while I'm doing this I can also just tidy up
 	3. Write a README
+
+
+## Data Leakage Originally
+I'd tried to figure out what caused the model to have such high performance originally, and I think it came down to how I binned the data. I hadn't separated it out before binning, and part of what that meant is I don't think I noticed when some of the test data then got preprocessed. It got a sense of the spacial distribution of the test data, letting it cheat.
+https://cds.cern.ch/record/2824797/files/ATL-COM-PHYS-2022-718.pdf
