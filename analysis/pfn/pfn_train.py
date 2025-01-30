@@ -39,39 +39,6 @@ def process_data(signal_path, background_path):
 
     return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y
 
-def train_iteration(model, X_train, Y_train, X_val, Y_val,
-                    lr, batch_size, RLRpatience, ESpatience, RLRfactor, 
-                    epochs=75, verbose=True):
-    """
-    model  - the tensorflow model to train
-    data   - tuple of (X_train, X_val, Y_train, Y_val)
-    lr     - learning rate (float)
-    epochs - number of epochs to train (int)
-    
-    Returns tf.keras.callbacks.History object
-    """    
-    print(f"\n=== Training with lr={lr} for {epochs} epochs [{dt.datetime.now()}] ===")
-    
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(learning_rate=lr),
-        loss=tf.keras.losses.CategoricalCrossentropy(from_logits=True),
-        metrics=["accuracy"]
-    )
-    callbacks = [
-        tf.keras.callbacks.ReduceLROnPlateau(monitor='val_loss', factor=RLRfactor, patience=RLRpatience, min_lr=1e-6, verbose=1),
-        tf.keras.callbacks.EarlyStopping(monitor='val_loss', patience=ESpatience, restore_best_weights=True, verbose=1)
-    ]
-    
-    fit_history = model.fit(x=X_train,
-                            y=Y_train,
-                            epochs=epochs,
-                            batch_size=batch_size,
-                            validation_data=(X_val, Y_val),
-                            callbacks=callbacks,
-                            verbose=verbose)
-    
-    return fit_history.history
-
 def train_pfn(X_train, Y_train, X_val, Y_val,
                 depth, width, epochs,
                 lr, batch_size, RLR_patience, ES_patience, RLR_factor, 

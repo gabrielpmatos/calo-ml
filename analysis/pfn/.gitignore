@@ -1,3 +1,5 @@
-/logs/
-/condor/
-/saved_models/
+/logs/*
+/condor/*
+/saved_models/*
+/plots/*
+../../samples/*

@@ -10,7 +10,6 @@ when_to_transfer_output = ON_EXIT
 initialdir = /data/mbressan/lepton-jets/calo-ml/analysis/pfn
 transfer_input_files = /home/mbressan/.miniconda3/bin/conda, pfn_train.py, model.py, utils.py
 transfer_output_files = saved_models
-output_destination = /data/mbressan/lepton-jets/calo-ml/analysis/pfn/condor
 request_memory = 16GB
 request_gpus = 1
 queue arguments from args.txt
