@@ -1,7 +1,17 @@
 *.root
 */__pycache__
+*/*/__pycache__
 
 # Condor outputs
 *.log
 *.err
 *.out
+
+# PFN files
+analysis/pfn/logs/*
+analysis/pfn/condor/*
+analysis/pfn/saved_models/*
+analysis/pfn/plots/*
+
+# Samples
+samples/*
