@@ -1,7 +1,9 @@
 import uproot
-#import torch
+import torch
+import os
 import numpy as np
 import pandas as pd
+import tensorflow as tf
 from sklearn.utils import shuffle
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.model_selection import train_test_split
@@ -31,6 +33,15 @@ def apply_scaling(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
 
 def save_scaler(scaler, arch_dir: str, model_name: str):
     dump(scaler, f"{arch_dir}/{model_name}_scaler.bin", compress=True)
+
+def load_scaler(arch_dir: str, model_name: str):
+    """Load a saved scaler from the specified directory."""
+    scaler_path = f"{arch_dir}/{model_name}_scaler.bin"
+    
+    if not os.path.exists(scaler_path):
+        raise FileNotFoundError(f"Scaler file not found: {scaler_path}")
+    
+    return load(scaler_path)
 
 def save_model(model, arch_dir, model_name):
     torch.save(model.state_dict(), f"{arch_dir}/{model_name}.pth")
@@ -128,3 +139,38 @@ def inputs_to_dataloader(X, Y, batch_size):
     dataset = torch.utils.data.TensorDataset(X, Y)
     dataloader = torch.utils.data.DataLoader(dataset, batch_size=batch_size)
     return dataloader
+
+def process_data(signal_path, background_path):
+    """
+    X, Y, _ = utils.load_shower_shapes(
+        signal_path, 
+        background_path, 
+        exclude_columns=["particle_e", "daughter_dR", "particle_mass"]
+    )
+    """
+
+    X, Y, _ = load_cells(
+        signal_path, 
+        background_path, 
+    )
+
+    X_train, Y_train, X_test, Y_test, X_val, Y_val = train_test_val_split(X, Y)
+
+    # Perform scaling for the energy and two separate position channels
+    X_train[:, :, 0], scaler_e = apply_scaling(X_train[:, :, 0], do_fit=True)
+    X_train[:, :, 1], scaler_x = apply_scaling(X_train[:, :, 1], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
+    X_train[:, :, 2], scaler_y = apply_scaling(X_train[:, :, 2], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
+
+    X_val[:, :, 0], _ = apply_scaling(X_val[:, :, 0], scaler=scaler_e, do_fit=False)
+    X_val[:, :, 1], _ = apply_scaling(X_val[:, :, 1], scaler=scaler_x, do_fit=False)
+    X_val[:, :, 2], _ = apply_scaling(X_val[:, :, 2], scaler=scaler_y, do_fit=False)
+
+    X_test[:, :, 0], _ = apply_scaling(X_test[:, :, 0], scaler=scaler_e, do_fit=False)
+    X_test[:, :, 1], _ = apply_scaling(X_test[:, :, 1], scaler=scaler_x, do_fit=False)
+    X_test[:, :, 2], _ = apply_scaling(X_test[:, :, 2], scaler=scaler_y, do_fit=False)
+
+    Y_train = tf.keras.utils.to_categorical(Y_train, num_classes=2)
+    Y_val = tf.keras.utils.to_categorical(Y_val, num_classes=2)
+    Y_test = tf.keras.utils.to_categorical(Y_test, num_classes=2)
+
+    return X_train[:, :, :], Y_train, X_test[:, :, :], Y_test, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y

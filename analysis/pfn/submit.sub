@@ -6,10 +6,11 @@ log                   = logs/$(ClusterId).log
 universe              = vanilla
 
 should_transfer_files = YES
-when_to_transfer_output = ON_EXIT
+when_to_transfer_output = ON_EXIT_OR_EVICT
 initialdir = /data/mbressan/lepton-jets/calo-ml/analysis/pfn
-transfer_input_files = /home/mbressan/.miniconda3/bin/conda, pfn_train.py, model.py, utils.py
-transfer_output_files = saved_models
+transfer_input_files = /home/mbressan/.miniconda3/bin/conda, pfn_hpscan.py, model.py, utils.py
+#transfer_output_files = saved_models
+priority = 10
 request_memory = 16GB
 request_gpus = 1
-queue arguments from args.txt
+queue 1

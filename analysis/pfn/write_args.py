@@ -1,3 +1,5 @@
+### This code is outdated as I now submit one job which scans all hyperparameters at once ###
+
 depths = ["3","6"]
 widths = ["64", "128", "256"]
 epochss = ["75"]
@@ -6,7 +8,7 @@ bss = ["256", "512","1024"]
 RLRpats = ["3","5"]
 ESpats = ["5","10"]
 RLRfacts = ["0.1","0.5"]
-flags = ["REPROCESSED"]
+flag = "REPROCESSED"
 
 with open('args.txt', 'a') as file:
     
@@ -18,5 +20,4 @@ with open('args.txt', 'a') as file:
                         for RLRpat in RLRpats:
                             for ESpat in ESpats:
                                 for RLRfact in RLRfacts:
-                                    for flag in flags:
-                                        file.write(f'/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_{flag}.root:cells /data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_{flag}.root:cells {depth} {width} {epochs} {lr} {bs} {RLRpat} {ESpat} {RLRfact} {flag}\n')
+                                    file.write(f'/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_{flag}.root:cells /data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_{flag}.root:cells {depth} {width} {epochs} {lr} {bs} {RLRpat} {ESpat} {RLRfact} {flag}\n')

@@ -9,36 +9,6 @@ import utils
 
 MODEL_DIR = "saved_models"
 
-def process_data(signal_path, background_path):
-    """
-    X, Y, _ = utils.load_shower_shapes(
-        signal_path, 
-        background_path, 
-        exclude_columns=["particle_e", "daughter_dR", "particle_mass"]
-    )
-    """
-
-    X, Y, _ = utils.load_cells(
-        signal_path, 
-        background_path, 
-    )
-
-    X_train, Y_train, _, _, X_val, Y_val = utils.train_test_val_split(X, Y)
-
-    # Perform scaling for the energy and two separate position channels
-    X_train[:, :, 0], scaler_e = utils.apply_scaling(X_train[:, :, 0], do_fit=True)
-    X_train[:, :, 1], scaler_x = utils.apply_scaling(X_train[:, :, 1], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
-    X_train[:, :, 2], scaler_y = utils.apply_scaling(X_train[:, :, 2], scaler=MinMaxScaler(feature_range=(-1,1)), do_fit=True)
-
-    X_val[:, :, 0], _ = utils.apply_scaling(X_val[:, :, 0], scaler=scaler_e, do_fit=False)
-    X_val[:, :, 1], _ = utils.apply_scaling(X_val[:, :, 1], scaler=scaler_x, do_fit=False)
-    X_val[:, :, 2], _ = utils.apply_scaling(X_val[:, :, 2], scaler=scaler_y, do_fit=False)
-
-    Y_train = tf.keras.utils.to_categorical(Y_train, num_classes=2)
-    Y_val = tf.keras.utils.to_categorical(Y_val, num_classes=2)
-
-    return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y
-
 def train_pfn(X_train, Y_train, X_val, Y_val,
                 depth, width, epochs,
                 lr, batch_size, RLR_patience, ES_patience, RLR_factor, 
@@ -123,8 +93,9 @@ def main():
     ES_patience = options.ES_patience
     RLR_factor = options.RLR_factor
     flag = options.flag
+    
+    X_train, Y_train, X_test, Y_test, X_val, Y_val, scaler_e, scaler_x, scaler_y = utils.process_data(signal_path, background_path) 
 
-    X_train, Y_train, X_val, Y_val, scaler_e, scaler_x, scaler_y = process_data(signal_path, background_path) 
     model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
                              depth, width, epochs,
                              lr, batch_size, RLR_patience, ES_patience, RLR_factor)
