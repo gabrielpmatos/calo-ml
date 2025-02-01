@@ -3,6 +3,7 @@ import tarfile
 import os
 import json
 import tensorflow as tf
+import subprocess
 import datetime as dt
 from sklearn.preprocessing import MinMaxScaler
 from model import PFN
