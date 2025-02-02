@@ -1,5 +1,4 @@
 import argparse
-import tarfile
 import os
 import json
 import tensorflow as tf
@@ -9,13 +8,9 @@ from sklearn.preprocessing import MinMaxScaler
 from model import PFN
 import utils
 
-MODEL_DIR = "saved_models"
-tarfile_dir = "condor_saved_models"
+print("start of pfn_hpscan.py")
 
-def compress_directory_to_tar(directory, output_filename):
-    with tarfile.open(output_filename, "w:gz") as tar:
-        tar.add(directory, arcname=os.path.basename(directory))
-    print(f"Compressed {directory} to {output_filename}")
+MODEL_DIR = "hpscan_saved_models"
 
 def train_pfn(X_train, Y_train, X_val, Y_val,
                 depth, width, epochs,
@@ -89,16 +84,17 @@ def main():
     depths = [3,6]
     widths = [64, 128, 256]
     epochss = [75]
-    lrs = [2e-4, 1e-3, 2e-4]
+    lrs = [2e-4, 1e-3, 2e-3]
     bss = [256, 512,1024]
     RLRpats = [3,5]
     ESpats = [5,10]
     RLRfacts = [0.1,0.5]
 
     os.makedirs(MODEL_DIR, exist_ok=True)
-    os.makedirs(tarfile_dir, exist_ok=True)
 
     X_train, Y_train, X_test, Y_test, X_val, Y_val, scaler_e, scaler_x, scaler_y = utils.process_data(signal_path, background_path) 
+
+    i=0
 
     for depth in depths:
         for width in widths:
@@ -108,12 +104,19 @@ def main():
                         for RLR_patience in RLRpats:
                             for ES_patience in ESpats:
                                 for RLR_factor in RLRfacts:
+                                    
+                                    i+=1
 
+                                    MODEL_NAME = f"{flag}_depth{depth}_width{width}_epochs{epochs}_lr{lr}_bs{batch_size}_RLRpat{RLR_patience}_ESpat{ES_patience}_RLRfact{RLR_factor}"
+                                    model_save_path = f"{MODEL_DIR}/{MODEL_NAME}"
+                                    
+                                    if os.path.exists(model_save_path):
+                                        print(f"Skipping already trained model: {MODEL_NAME}")
+                                        continue
+                                    
                                     model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
                                                             depth, width, epochs,
                                                             lr, batch_size, RLR_patience, ES_patience, RLR_factor)
-
-                                    MODEL_NAME = f"{flag}_depth{depth}_width{width}_epochs{epochs}_lr{lr}_bs{batch_size}_RLRpat{RLR_patience}_ESpat{ES_patience}_RLRfact{RLR_factor}"
                                     
                                     # Save scalers and model
                                     if not os.path.exists(f"{MODEL_DIR}/{MODEL_NAME}"):
@@ -130,21 +133,12 @@ def main():
                                     with open(f"{MODEL_DIR}/{MODEL_NAME}/train_history.json", "w") as fout:
                                         json.dump(full_hist, fout)
 
-                                    model_save_path = f"{MODEL_DIR}/{MODEL_NAME}"
                                     print(f"Saving model to {model_save_path}...")
                                     model.save(model_save_path)
                                     
-                                    tarfile_path = f"{tarfile_dir}/{MODEL_NAME}.tar.gz"
-                                    compress_directory_to_tar(model_save_path, tarfile_path)
-
-                                    # Transfer files
-                                    transfer_cmd = f"condor_chirp put {tarfile_path} {MODEL_NAME}.tar.gz"
-                                    try:
-                                        subprocess.run(transfer_cmd, shell=True, check=True)
-                                        print(f"Transferred {MODEL_NAME}.tar.gz successfully!")
-                                    except subprocess.CalledProcessError as e:
-                                        print(f"Error transferring {MODEL_NAME}.tar.gz: {e}")
-
+                                    if i % 10 == 0:  # Exit after every 10 models
+                                        print(f"Exiting with code 99 after training {i} models, triggering HTCondor file transfer.")
+                                        sys.exit(99)
 
 if __name__ == "__main__":
     main()

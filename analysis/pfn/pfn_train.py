@@ -7,6 +7,8 @@ from sklearn.preprocessing import MinMaxScaler
 from model import PFN
 import utils
 
+print("start of pfn_train.py")
+
 MODEL_DIR = "saved_models"
 
 def train_pfn(X_train, Y_train, X_val, Y_val,
