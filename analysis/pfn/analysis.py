@@ -13,28 +13,29 @@ import utils
 
 colors = ["blue", "red", "green", "orange", "purple", "brown", "pink", "gray", "olive", "cyan"]
 MODEL_DIR = "saved_models"
-signal_path_reprocessed = "/data/users/gpm2117/calo_sim/calo-ml/samples/cell-level/alp_e_60_GeV_REPROCESSED.root:cells"
-background_path_reprocessed = "/data/users/gpm2117/calo_sim/calo-ml/samples/cell-level/gamma_e_60_GeV_REPROCESSED.root:cells"
-signal_path_processed = "/data/users/gpm2117/calo_sim/calo-ml/samples/cell-level/alp_e_60_GeV_PROCESSED.root:cells"
-background_path_processed = "/data/users/gpm2117/calo_sim/calo-ml/samples/cell-level/gamma_e_60_GeV_PROCESSED.root:cells"
+signal_path_reprocessed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_REPROCESSED.root:cells"
+background_path_reprocessed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_REPROCESSED.root:cells"
+signal_path_processed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_PROCESSED.root:cells"
+background_path_processed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_PROCESSED.root:cells"
 
 def parse_hyperparameters(s):
-    pattern = r"depth(\d+)_width(\d+)_epochs(\d+)_lr([\d\.]+)_bs(\d+)_RLRpat(\d+)_ESpat(\d+)_RLRfact([\d\.]+)"
+    pattern = r"(REPROCESSED|PROCESSED)?_?depth(\d+)_width(\d+)_epochs(\d+)_lr([\d\.]+)_bs(\d+)_RLRpat(\d+)_ESpat(\d+)_RLRfact([\d\.]+)"
     match = re.search(pattern, s)
     
     if match:
         return {
-            "depth": int(match.group(1)),
-            "width": int(match.group(2)),
-            "epochs": int(match.group(3)),
-            "lr": float(match.group(4)),
-            "bs": int(match.group(5)),
-            "RLRpat": int(match.group(6)),
-            "ESpat": int(match.group(7)),
-            "RLRfact": float(match.group(8)),
+            "flag": match.group(1) if match.group(1) else "UNKNOWN",  # Defaults to "UNKNOWN" if flag is missing
+            "depth": int(match.group(2)),
+            "width": int(match.group(3)),
+            "epochs": int(match.group(4)),
+            "lr": float(match.group(5)),
+            "bs": int(match.group(6)),
+            "RLRpat": int(match.group(7)),
+            "ESpat": int(match.group(8)),
+            "RLRfact": float(match.group(9)),
         }
     else:
-        return None 
+        return None
 
 def process_data(signal_path, background_path):
     """Wrapper for utils.process_data to keep code clean."""
@@ -43,7 +44,7 @@ def process_data(signal_path, background_path):
 def load_training_history(model_path):
     """Loads loss, accuracy, val_loss, and val_accuracy from the model's training history JSON."""
     
-    history_path = f"{model_path}/train_history.json"
+    history_path = f"saved_models/{model_path}/train_history.json"
     
     if not os.path.exists(history_path):
         print(f"Warning: {history_path} not found. Skipping history data.")
@@ -57,7 +58,7 @@ def load_training_history(model_path):
 def append_predictions_to_hdf(model_path, samples, h5_path="predictions.h5"):
     """Compute and append model predictions, AUC, and training history to HDF5."""
 
-    model = tf.keras.models.load_model(f"{model_path}")
+    model = tf.keras.models.load_model(f"saved_models/{model_path}")
 
     preds = {
         "Y_pred_test": tf.nn.softmax(model.predict(samples["X_test"])).numpy()[:, 1],
@@ -78,6 +79,7 @@ def append_predictions_to_hdf(model_path, samples, h5_path="predictions.h5"):
     with pd.HDFStore(h5_path, mode="a", complevel=5, complib="blosc") as store:
         for ds in ["train", "val", "test"]:
             row = {
+                "flag": hps.get("flag"),
                 "depth": hps.get("depth"),
                 "width": hps.get("width"),
                 "epochs": hps.get("epochs"),
@@ -94,7 +96,7 @@ def append_predictions_to_hdf(model_path, samples, h5_path="predictions.h5"):
             df_meta = pd.DataFrame([row])
 
             # Append metadata to HDF5
-            store.append("predictions_metadata", df_meta, format="table", append=True, data_columns=["depth", "width", "epochs", "lr", "bs", "datatype"])
+            store.append("predictions_metadata", df_meta, format="table", append=True, data_columns=["flag", "depth", "width", "epochs", "lr", "bs", "datatype"])
 
             # Store training history as separate datasets
             if ds in ["train", "val"] and history:
@@ -139,6 +141,77 @@ def process_models(models, h5_path="predictions.h5"):
         append_predictions_to_hdf(model_path, samples, h5_path)
 
     print("\nAll models processed and saved to HDF5.")
+
+def overlay_roc_curves(h5_path, filters="", dataset="val"):
+    """
+    Plots ROC curves for multiple models stored in an HDF5 file, filtered by given conditions.
+
+    Args:
+        h5_path (str): Path to the HDF5 file storing predictions and true labels.
+        filters (str): Query string to filter the metadata DataFrame (e.g., "epochs==3 & width==64").
+        dataset (str): Dataset to use for ROC curve ('train', 'val', or 'test').
+
+    Returns:
+        None (displays the plot)
+    """
+
+    try:
+        # Load metadata
+        with pd.HDFStore(h5_path, "r") as store:
+            metadata_df = store.get("predictions_metadata")
+
+        # Apply filtering if provided
+        if filters:
+            metadata_df = metadata_df.query(filters)
+
+        if metadata_df.empty:
+            print("No matching models found for the given filters.")
+            return
+
+    except (FileNotFoundError, KeyError, ValueError) as e:
+        print(f"Error: {e}")
+        return
+
+    plt.figure(figsize=(8, 6))
+
+    i=0
+    with pd.HDFStore(h5_path, "r") as store:
+        for _, row in metadata_df.iterrows():
+            i+=1
+            if i%3==0:
+                # Construct model path
+                model_path = f"REPROCESSED_depth{row['depth']}_width{row['width']}_epochs{row['epochs']}_lr{row['lr']}_bs{row['bs']}_RLRpat{row['RLRpat']}_ESpat{row['ESpat']}_RLRfact{row['RLRfact']}"
+
+                try:
+                    # Load predictions and ground truth
+                    print(model_path)
+                    Y_pred = store.get(f"/{model_path}/{dataset}/Y_pred").values.flatten()
+                    Y_true = store.get(f"/{model_path}/{dataset}/Y_true").values.flatten()
+
+                    # Compute ROC curve
+                    fpr, tpr, _ = roc_curve(Y_true, Y_pred)
+                    roc_auc = auc(fpr, tpr)
+
+                    # Generate label with model details
+                    label = f"depth={row['depth']}, width={row['width']}, lr={row['lr']}, AUC={roc_auc:.3f}"
+
+                    # Plot ROC curve
+                    plt.plot(fpr, tpr, label=label)
+
+                except KeyError:
+                    print(f"Skipping {model_path}: No {dataset} predictions available.")
+                    continue
+
+    # Plot random classifier line
+    plt.plot([0, 1], [0, 1], "k--", label="Random (AUC=0.5)")
+
+    # Customize plot
+    plt.xlabel("False Positive Rate")
+    plt.ylabel("True Positive Rate")
+    plt.title(f"ROC Curves ({dataset} set)")
+    plt.legend(loc="lower right")
+    plt.grid(True)
+    plt.savefig("roc_curve.png")
 
 def overlay_training_curves(h5_path, filters="", metric="loss"):
     """
@@ -186,7 +259,7 @@ def overlay_training_curves(h5_path, filters="", metric="loss"):
             i+=1
             if i%3==0:
                 # Construct model path
-                model_path = f"reprocessed_depth{row['depth']}_width{row['width']}_epochs{row['epochs']}_lr{row['lr']}_bs{row['bs']}_RLRpat{row['RLRpat']}_ESpat{row['ESpat']}_RLRfact{row['RLRfact']}"
+                model_path = f"REPROCESSED_depth{row['depth']}_width{row['width']}_epochs{row['epochs']}_lr{row['lr']}_bs{row['bs']}_RLRpat{row['RLRpat']}_ESpat{row['ESpat']}_RLRfact{row['RLRfact']}"
                 
                 # Assign a unique color to this model
                 color = next(colors)
@@ -225,14 +298,14 @@ def overlay_training_curves(h5_path, filters="", metric="loss"):
     plt.title(f"Training & Validation Curve ({metric})")
     plt.legend(loc="best")
     plt.grid(True)
-    plt.show()
+    plt.savefig(f"{metric}.png")
 
 models = glob.glob(f"{MODEL_DIR}/*")
-print(models)
-#models = ["reprocessed_depth4_width64_epochs75_lr0.002_bs512_RLRpat5_ESpat10_RLRfact0.5","reprocessed_depth4_width64_epochs75_lr0.0002_bs512_RLRpat5_ESpat10_RLRfact0.5"]
+for i, model in enumerate(models):
+    models[i] = model[13:]
 
-#process_models(models, "predictions.h5")
+#process_models(models, "df.h5")
 
-#overlay_roc_curves("predictions.h5","epochs==75", "train")
-#overlay_training_curves("predictions.h5","epochs==75")
+overlay_roc_curves("test1.h5","epochs==75", "train")
+overlay_training_curves("test1.h5","epochs==75")
 
