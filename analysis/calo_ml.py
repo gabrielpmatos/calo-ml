@@ -41,7 +41,7 @@ def calculate_save_processed_cells(infile: Path, outfile: Path, n_cells_max: int
     out_tree = {}
 
     num_layers = 6 + 1 # One more layer for zero-padded outputs
-    bary_x, bary_y = clusters.barycenter()
+    #bary_x, bary_y = clusters.barycenter()
 
     if n_cells_max == -1:
         n_cells_max = max(ak.count(clusters.cells, axis=1))
@@ -50,16 +50,18 @@ def calculate_save_processed_cells(infile: Path, outfile: Path, n_cells_max: int
     argsorted = ak.argsort(clusters.cells.e, axis=1, ascending=False)
     cellsorted = clusters.cells[argsorted][:, : n_cells_max]
 
-    out_tree["cell_e"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.e / cellsorted.e[:, 0], n_cells_max))
-    out_tree["cell_x"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.x - bary_x, n_cells_max))
-    out_tree["cell_y"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.y - bary_y, n_cells_max))
+    out_tree["cell_e"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.e / calo.Cal_e, n_cells_max))
+    out_tree["cell_x"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.x, n_cells_max))
+    out_tree["cell_y"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.y, n_cells_max))
+    out_tree["cell_l"] = np.asarray(preprocess.zero_pad_ak_array(cellsorted.l, n_cells_max))
 
-    cells_l = np.asarray(preprocess.zero_pad_ak_array(cellsorted.l, n_cells_max))
-    one_hot = np.eye(num_layers)[cells_l]
+    # FIXME: One-hot encoded may not be the way to go here...
+    #cells_l = np.asarray(preprocess.zero_pad_ak_array(cellsorted.l, n_cells_max))
+    #one_hot = np.eye(num_layers)[cells_l]
 
     # Save all ECAL and HCAL1 layer information
-    for i in range(1, 5):
-        out_tree[f"cell_l{i}"] = one_hot[:, :, i]
+    #for i in range(1, 5):
+    #    out_tree[f"cell_l{i}"] = one_hot[:, :, i]
     
     with uproot.recreate(outfile, compression=uproot.ZLIB(4)) as f:
         f["cells"] = out_tree

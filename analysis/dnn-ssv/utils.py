@@ -61,7 +61,7 @@ def load_shower_shapes(signal_path, background_path, exclude_columns=[]):
 def train_test_val_split(X, Y, split_ratios=[0.8, 0.1, 0.1], random_state=42):
     train_ratio, test_ratio, val_ratio = split_ratios
     X_train, X_test, Y_train, Y_test = train_test_split(X, Y, test_size=(1-train_ratio), random_state=random_state)
-    X_val, X_test, Y_val, Y_test = train_test_split(X, Y, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
+    X_val, X_test, Y_val, Y_test = train_test_split(X_test, Y_test, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
 
     return X_train, Y_train, X_test, Y_test, X_val, Y_val
 
