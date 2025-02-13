@@ -74,7 +74,7 @@ def process_calorimeter_data(cells, bin_size=72):
     y_max = y_min + y_adj
 
     # Create bins with fixed 64 spatial divisions
-    x_bins = np.linspace(x_min, x_max, 65)  # 64 bins
+    x_bins = np.linspace(x_min, x_max, 65)
     y_bins = np.linspace(y_min, y_max, 65)
 
     # Calculate indices
