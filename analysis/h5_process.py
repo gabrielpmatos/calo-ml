@@ -105,11 +105,10 @@ def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], n_c
         print(f"Processing class number {class_num}: {infile}")
         jets, consts = h5_process(infile, class_num, n_cells_max)
         append_to_hdf5(outfile, "jets", jets)
-        append_to_hdf5(outfile, "consts", consts)
-        
+        append_to_hdf5(outfile, "consts", consts) 
 
 if __name__ == "__main__":
-    infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/output/alp/smear_50_100/alp_50_100_GeV_slice_seed_80654_idx_030.root"),
-               Path("/data/gpmatos/calo_sim/calo-ml/condor/output/gamma/smear_50_100/gamma_50_100_GeV_slice_seed_12260_idx_085.root")]
+    infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/output/alp/smear_50_100/alp_50_100_GeV_slice.root"),
+               Path("/data/gpmatos/calo_sim/calo-ml/condor/output/gamma/smear_50_100/gamma_50_100_GeV_slice.root")]
     class_nums = [1, 0]
-    write_to_hdf5(infiles, Path("test.h5"), class_nums)
+    write_to_hdf5(infiles, Path("alp_gamma_50_100_GeV_slice_PROCESSED.h5"), class_nums)
