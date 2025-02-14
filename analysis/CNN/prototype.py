@@ -399,6 +399,8 @@ def main():
     val_data = TensorDataset(X_val_norm, y_val)
 
     # Create data loaders
+    # train_loader = DataLoader(train_data, batch_size=32, shuffle=True)
+    # val_loader = DataLoader(val_data, batch_size=32)
 
     # Initialize and train modelf
     print("Initializing model...")
