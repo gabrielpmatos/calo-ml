@@ -5,12 +5,14 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset, random_split
 from pathlib import Path
 import matplotlib.pyplot as plt
-from torch.optim import lr_scheduler  # Add this import
+from torch.optim import lr_scheduler
 import os
 import sys
+import torch.nn.functional as F
 
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 from preprocess import _zip_events
+from normalizer import CalorimeterNormalizer, apply_normalization
 
 
 # Keep your original preprocessing exactly as is
@@ -120,6 +122,90 @@ class ImprovedCalorimeterCNN(nn.Module):
         x = self.conv_layers(x)
         x = x.view(x.size(0), -1)
         return self.fc(x)
+
+
+class ResBlock(nn.Module):
+    """
+    Residual block adapted for calorimeter data
+    """
+
+    def __init__(self, in_channels, out_channels, stride=1):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=stride, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(out_channels)
+        self.conv2 = nn.Conv2d(out_channels, out_channels, kernel_size=3, stride=1, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(out_channels)
+
+        # Skip connection handling
+        self.shortcut = nn.Sequential()
+        if stride != 1 or in_channels != out_channels:
+            self.shortcut = nn.Sequential(
+                nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=stride, bias=False),
+                nn.BatchNorm2d(out_channels),
+            )
+
+    def forward(self, x):
+        out = F.relu(self.bn1(self.conv1(x)))
+        out = self.bn2(self.conv2(out))
+        out += self.shortcut(x)  # Skip connection
+        out = F.relu(out)
+        return out
+
+
+class CalorimeterResNet(nn.Module):
+    def __init__(self, input_shape=(6, 72, 72)):
+        super().__init__()
+
+        # Initial convolution preserves spatial dimensions
+        self.initial = nn.Sequential(
+            nn.Conv2d(6, 64, kernel_size=3, stride=1, padding=1, bias=False), nn.BatchNorm2d(64), nn.ReLU()
+        )
+
+        # Residual blocks with gradual feature map reduction
+        self.layer1 = self._make_layer(64, 64, stride=1)
+        self.layer2 = self._make_layer(64, 128, stride=2)
+        self.layer3 = self._make_layer(128, 256, stride=2)
+
+        # Calculate size after convolutions
+        with torch.no_grad():
+            dummy = torch.zeros(1, *input_shape)
+            conv_out = self._forward_conv(dummy)
+            self.fc_input_size = conv_out.view(1, -1).size(1)
+
+        # Final classification layers
+        self.classifier = nn.Sequential(
+            nn.Linear(self.fc_input_size, 512),
+            nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(512, 256),
+            nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(256, 1),
+            nn.Sigmoid(),
+        )
+
+    def _make_layer(self, in_channels, out_channels, stride):
+        """Create a layer of residual blocks"""
+        layers = []
+        # First block handles stride and channel changes
+        layers.append(ResBlock(in_channels, out_channels, stride))
+        # Second block maintains dimensions
+        layers.append(ResBlock(out_channels, out_channels, 1))
+        return nn.Sequential(*layers)
+
+    def _forward_conv(self, x):
+        """Forward pass through convolutional layers"""
+        x = self.initial(x)
+        x = self.layer1(x)
+        x = self.layer2(x)
+        x = self.layer3(x)
+        return x
+
+    def forward(self, x):
+        x = self._forward_conv(x)
+        x = x.view(x.size(0), -1)
+        x = self.classifier(x)
+        return x
 
 
 def train_model(model, train_data, val_data, batch_size=32, n_epochs=20, device="cuda"):
@@ -267,50 +353,66 @@ def plot_training_curves(history, save_path="training_curves.png"):
 
 
 def main():
-    # Load data exactly as in your original code
+    # Load data
     pi0_path = Path("data/pi0_60_GeV_10k.root")
-    gamma_path = Path("data/gamma_60_GeV_10k.root")
-
-    print("Loading pi0 data...")
     pi0_cells, _, _, _ = _zip_events(pi0_path, "physics")
-    print("Loading gamma data...")
+    gamma_path = Path("data/gamma_60_GeV_10k.root")
     gamma_cells, _, _, _ = _zip_events(gamma_path, "physics")
 
-    # Debug: Print structure of loaded data
-    print("Pi0 cells fields:", pi0_cells.fields)
-    print("Gamma cells fields:", gamma_cells.fields)
-
-    # Verify required fields
-    required_fields = {"x", "y", "e", "l"}
-    if not required_fields.issubset(pi0_cells.fields):
-        raise ValueError(f"Pi0 cells missing required fields: {required_fields - set(pi0_cells.fields)}")
-    if not required_fields.issubset(gamma_cells.fields):
-        raise ValueError(f"Gamma cells missing required fields: {required_fields - set(gamma_cells.fields)}")
-
-    # Process data
+    # Process calorimeter data
     print("Processing pi0 data...")
     X_pi0 = process_calorimeter_data(pi0_cells)
     print("Processing gamma data...")
     X_gamma = process_calorimeter_data(gamma_cells)
+
+    # Combine datasets
     X = torch.cat([X_pi0, X_gamma])
     y = torch.cat([torch.ones(len(X_pi0)), torch.zeros(len(X_gamma))])
 
-    # Create datasets
+    # Create initial dataset before splitting
     dataset = TensorDataset(X, y)
+
+    # Split dataset first
     train_size = int(0.8 * len(dataset))
     val_size = len(dataset) - train_size
-    train_data, val_data = random_split(dataset, [train_size, val_size])
+    train_dataset, val_dataset = random_split(dataset, [train_size, val_size])
 
-    print(f"Training set size: {train_size}")
-    print(f"Validation set size: {val_size}")
+    # Extract tensors from datasets for normalization
+    X_train = torch.stack([x for x, _ in train_dataset])
+    X_val = torch.stack([x for x, _ in val_dataset])
+    y_train = torch.stack([y for _, y in train_dataset])
+    y_val = torch.stack([y for _, y in val_dataset])
 
-    # Initialize and train model
-    model = ImprovedCalorimeterCNN(input_shape=X.shape[1:])
+    # Initialize and apply normalization
+    normalizer = CalorimeterNormalizer(strategy="layer_wise")
+
+    # Fit normalizer on training data only
+    print("Applying normalization...")
+    X_train_norm, X_val_norm, _, normalizer = apply_normalization(
+        train_data=X_train,
+        val_data=X_val,
+        strategy="global",  # Try different strategies: 'global', 'log', 'robust'
+    )
+
+    # Create new datasets with normalized data
+    train_data = TensorDataset(X_train_norm, y_train)
+    val_data = TensorDataset(X_val_norm, y_val)
+
+    # Create data loaders
+
+    # Initialize and train modelf
+    print("Initializing model...")
+    model = CalorimeterResNet(input_shape=X.shape[1:])
     trained_model, history = train_model(model, train_data, val_data)
 
-    # Final plots save
+    # Plot training curves
     plot_training_curves(history, save_path="training_plots/final_curves.png")
+
+    return trained_model, normalizer  # Return normalizer for future use
 
 
 if __name__ == "__main__":
-    main()
+    trained_model, normalizer = main()
+    torch.save(trained_model.state_dict(), "trained_model.pth")
+# if __name__ == "__main__":
+#     main()

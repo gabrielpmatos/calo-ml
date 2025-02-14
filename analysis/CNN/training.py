@@ -17,7 +17,9 @@ gamma_path = Path("data/gamma_60_GeV_10k.root")
 gamma_cells, _, _, _ = _zip_events(gamma_path, "physics")
 
 # 2. Process data
+print("Processing pi0 data...")
 pi0_processed = process_calorimeter_data(pi0_cells)
+print("Processing gamma data...")
 gamma_processed = process_calorimeter_data(gamma_cells)
 
 # 3. Create labels
@@ -55,6 +57,7 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = CalorimeterCNN().to(device)
 
 # 10. Train model
+print("trying to train again")
 trained_model = train_model(model, train_loader, val_loader, n_epochs=10, device=device)
 # Data preparation
 batch_size = 32  # We can use larger batch size now

@@ -54,8 +54,7 @@ import torch.nn.functional as F
 
 def process_calorimeter_data(cells, bin_size=72):
     """
-    Process calorimeter cell data into a regular grid with fixed spatial dimensions (64x64)
-    to maintain compatibility with the model architecture.
+    Process calorimeter cell data into a regular grid
     """
     # Get coordinate ranges
     x_flat = ak.flatten(cells.x)
@@ -86,26 +85,17 @@ def process_calorimeter_data(cells, bin_size=72):
     layer_idx = cells.l - 1
 
     # Validity mask (0 <= indices < 64)
-    valid_mask = (x_idx >= 0) & (x_idx < 64) & (y_idx >= 0) & (y_idx < 64) & (layer_idx >= 0) & (layer_idx < 6)
 
     # Filter valid cells
-    valid = (
-        event_indices[valid_mask],
-        layer_idx[valid_mask],
-        x_idx[valid_mask],
-        y_idx[valid_mask],
-        cells.e[valid_mask],
-    )
 
     # Convert to numpy arrays
-    event_np = ak.to_numpy(ak.flatten(valid[0]))
-    layer_np = ak.to_numpy(ak.flatten(valid[1]))
-    x_np = ak.to_numpy(ak.flatten(valid[2]))
-    y_np = ak.to_numpy(ak.flatten(valid[3]))
-    e_np = ak.to_numpy(ak.flatten(valid[4]))
-
-    # Initialize fixed-size grid (64x64 spatial dimensions)
-    grid_shape = (len(cells), 6, 64, 64)
+    event_np = ak.to_numpy(ak.flatten(event_indices))
+    layer_np = ak.to_numpy(ak.flatten(layer_idx))
+    x_np = ak.to_numpy(ak.flatten(x_idx))
+    y_np = ak.to_numpy(ak.flatten(y_idx))
+    e_np = ak.to_numpy(ak.flatten(cells.e))
+    n_events = len(cells)
+    grid_shape = (n_events, 6, len(x_bins) - 1, len(y_bins) - 1)
     energy_grid = np.zeros(grid_shape, dtype=np.float32)
 
     # Accumulate energies

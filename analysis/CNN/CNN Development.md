@@ -98,3 +98,232 @@ Files here (just test against these):
 ## Data Leakage Originally
 I'd tried to figure out what caused the model to have such high performance originally, and I think it came down to how I binned the data. I hadn't separated it out before binning, and part of what that meant is I don't think I noticed when some of the test data then got preprocessed. It got a sense of the spacial distribution of the test data, letting it cheat.
 https://cds.cern.ch/record/2824797/files/ATL-COM-PHYS-2022-718.pdf
+
+
+## Iteration 3
+
+Summary:
+- The model still plateus at 53% accuracy and now I know why the different architectures are doing that
+### Normalization Swapping
+#### Layer-wise normalization results
+```
+Early stopping triggered
+(research) (base) amer_@arm64-apple-darwin20 CNN % /Users/amer_/miniconda3/envs/research/bin/python "/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/prototype.py"
+Processing pi0 data...
+Processing gamma data...
+Applying normalization...
+Initializing model...
+Using device: cpu
+Epoch 1/20
+Train Loss: 0.7034, Train Acc: 53.0%
+Val Loss: 0.6921, Val Acc: 53.7%
+Learning Rate: 0.001000
+
+Epoch 2/20
+Train Loss: 0.6987, Train Acc: 52.8%
+Val Loss: 0.6910, Val Acc: 53.5%
+Learning Rate: 0.001000
+
+Epoch 3/20
+Train Loss: 0.6972, Train Acc: 52.6%
+Val Loss: 0.6930, Val Acc: 53.7%
+Learning Rate: 0.001000
+
+Epoch 4/20
+Train Loss: 0.6953, Train Acc: 53.2%
+Val Loss: 0.6913, Val Acc: 53.8%
+Learning Rate: 0.001000
+
+Epoch 5/20
+Train Loss: 0.6955, Train Acc: 53.3%
+Val Loss: 0.7070, Val Acc: 53.7%
+Learning Rate: 0.001000
+
+Epoch 6/20
+Train Loss: 0.6942, Train Acc: 53.0%
+Val Loss: 0.6919, Val Acc: 53.7%
+Learning Rate: 0.001000
+
+Epoch 7/20
+Train Loss: 0.6923, Train Acc: 53.4%
+Val Loss: 0.6905, Val Acc: 53.7%
+Learning Rate: 0.000100
+
+Epoch 8/20
+Train Loss: 0.6914, Train Acc: 53.5%
+Val Loss: 0.6902, Val Acc: 53.7%
+Learning Rate: 0.000100
+
+Epoch 9/20
+Train Loss: 0.6921, Train Acc: 53.3%
+Val Loss: 0.6911, Val Acc: 53.6%
+Learning Rate: 0.000100
+
+Epoch 10/20
+Train Loss: 0.6919, Train Acc: 53.3%
+Val Loss: 0.6901, Val Acc: 53.7%
+Learning Rate: 0.000100
+
+Epoch 11/20
+Train Loss: 0.6920, Train Acc: 53.6%
+Val Loss: 0.6916, Val Acc: 53.4%
+Learning Rate: 0.000100
+
+Epoch 12/20
+Train Loss: 0.6912, Train Acc: 53.4%
+Val Loss: 0.6913, Val Acc: 53.7%
+Learning Rate: 0.000100
+
+Epoch 13/20
+Train Loss: 0.6920, Train Acc: 53.4%
+Val Loss: 0.6902, Val Acc: 53.7%
+Learning Rate: 0.000010
+
+Epoch 14/20
+Train Loss: 0.6916, Train Acc: 53.3%
+Val Loss: 0.6902, Val Acc: 53.7%
+Learning Rate: 0.000010
+
+Epoch 15/20
+Train Loss: 0.6914, Train Acc: 53.3%
+Val Loss: 0.6903, Val Acc: 53.7%
+Learning Rate: 0.000010
+
+Early stopping triggered
+```
+
+#### Log normalization
+```
+Processing pi0 data...
+Processing gamma data...
+Applying normalization...
+Initializing model...
+Using device: cpu
+Epoch 1/20
+Train Loss: 0.7015, Train Acc: 52.7%
+Val Loss: 0.6903, Val Acc: 53.8%
+Learning Rate: 0.001000
+
+Epoch 2/20
+Train Loss: 0.6961, Train Acc: 53.1%
+Val Loss: 0.6906, Val Acc: 53.9%
+Learning Rate: 0.001000
+
+Epoch 3/20
+Train Loss: 0.6963, Train Acc: 52.8%
+Val Loss: 0.6955, Val Acc: 53.7%
+Learning Rate: 0.001000
+
+Epoch 4/20
+Train Loss: 0.6967, Train Acc: 53.2%
+Val Loss: 0.6976, Val Acc: 53.6%
+Learning Rate: 0.001000
+
+Epoch 5/20
+Train Loss: 0.6946, Train Acc: 53.3%
+Val Loss: 0.6986, Val Acc: 53.5%
+Learning Rate: 0.001000
+
+Epoch 6/20
+Train Loss: 0.6908, Train Acc: 53.6%
+Val Loss: 0.6906, Val Acc: 54.1%
+Learning Rate: 0.000100
+
+Early stopping triggered
+```
+
+#### Global
+```
+Processing pi0 data...
+Processing gamma data...
+Applying normalization...
+Initializing model...
+Using device: cpu
+Epoch 1/20
+Train Loss: 0.7028, Train Acc: 52.0%
+Val Loss: 0.6903, Val Acc: 54.8%
+Learning Rate: 0.001000
+
+Epoch 2/20
+Train Loss: 0.6987, Train Acc: 52.6%
+Val Loss: 0.6930, Val Acc: 54.9%
+Learning Rate: 0.001000
+
+Epoch 3/20
+Train Loss: 0.6961, Train Acc: 52.4%
+Val Loss: 0.6938, Val Acc: 54.9%
+Learning Rate: 0.001000
+
+Epoch 4/20
+Train Loss: 0.6944, Train Acc: 52.9%
+Val Loss: 0.6963, Val Acc: 45.3%
+Learning Rate: 0.001000
+
+Epoch 5/20
+Train Loss: 0.6956, Train Acc: 52.8%
+Val Loss: 0.6986, Val Acc: 54.6%
+Learning Rate: 0.001000
+
+Epoch 6/20
+Train Loss: 0.6923, Train Acc: 53.2%
+Val Loss: 0.6886, Val Acc: 55.1%
+Learning Rate: 0.000100
+
+Epoch 7/20
+Train Loss: 0.6928, Train Acc: 52.8%
+Val Loss: 0.6890, Val Acc: 54.9%
+Learning Rate: 0.000100
+
+Epoch 8/20
+Train Loss: 0.6919, Train Acc: 53.3%
+Val Loss: 0.6892, Val Acc: 55.0%
+Learning Rate: 0.000100
+
+Epoch 9/20
+Train Loss: 0.6925, Train Acc: 53.1%
+Val Loss: 0.6889, Val Acc: 55.1%
+Learning Rate: 0.000100
+
+Epoch 10/20
+Train Loss: 0.6922, Train Acc: 53.1%
+Val Loss: 0.6890, Val Acc: 54.9%
+Learning Rate: 0.000100
+
+Epoch 11/20
+Train Loss: 0.6920, Train Acc: 53.1%
+Val Loss: 0.6887, Val Acc: 55.1%
+Learning Rate: 0.000010
+
+Early stopping triggered
+```
+
+
+
+
+
+
+### Data Analysis
+```
+Class Distribution: {'class_counts': [9900, 8600], 'class_fractions': [0.5351351499557495, 0.4648648500442505]} Layer Statistics: photon statistics: Mean energy per layer: [20623.0390625, 37581.57421875, 320.6932067871094, 306.10076904296875, 9.698392868041992, 0.12662361562252045] Sparsity per layer: [0.9996119141578674, 0.9984930157661438, 0.9993300437927246, 0.9994968175888062, 0.9999626874923706, 0.9999995827674866] non_photon statistics: Mean energy per layer: [26805.986328125, 29901.87109375, 186.90452575683594, 188.20404052734375, 7.807442665100098, 0.07263314723968506] Sparsity per layer: [0.9995942711830139, 0.9985735416412354, 0.9994213581085205, 0.9995364546775818, 0.999967634677887, 0.9999994039535522] Layer Correlations: Layer 0 correlations: [0.9999998807907104, -0.003177083795890212, -0.007606362458318472, -0.007635192479938269, -0.0038443056400865316, -0.001186299603432417] Layer 1 correlations: [-0.0031770840287208557, 1.0, 0.1776348352432251, 0.07349734753370285, -0.004034155514091253, -0.0017221641028299928] Layer 2 correlations: [-0.007606362458318472, 0.1776348203420639, 1.0, 0.8284330368041992, 0.06877807527780533, -0.0009403146686963737] Layer 3 correlations: [-0.007635193411260843, 0.07349734753370285, 0.828433096408844, 1.0, 0.1416957676410675, 0.0002136936818715185] Layer 4 correlations: [-0.0038443056400865316, -0.004034155514091253, 0.06877807527780533, 0.1416957676410675, 1.0, 0.005834393668919802] Layer 5 correlations: [-0.001186299603432417, -0.001722163986414671, -0.0009403146686963737, 0.00021369369642343372, 0.005834393203258514, 1.0]
+```
+
+
+I did some basic data analysis on the
+The data is over 99% empty space. The convolutions are probably unfairly reducing the signal as they pass through.
+
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250213211050.png)
+
+It makes sense that each layer is the most strongly correlated to the adjacent layers given how the collision information should work.
+
+Plus, we're plateauing at 53% because in this dataset that's the ratio of photon to $\pi^{0}$ events
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250213211242.png)
+
+One informative part about the function of the data though, was the graph below
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250213211326.png)
+The photon count does increase in the second layer, which makes sense given how I know it's designed.
+Essentially, I think the incredible sparsity is the reason my current techniques keep failing and I need to accommodate.
+- https://ai.stackexchange.com/questions/7369/are-deep-learning-models-suitable-for-training-with-sparse-data
+- Above seems to confirm the reason
+- Here too: https://www.nature.com/articles/s41598-023-47437-6
+- https://arxiv.org/pdf/1711.10275
