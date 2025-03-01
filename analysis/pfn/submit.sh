@@ -1,0 +1,5 @@
+#!/bin/bash
+eval "$('/home/mbressan/.conda/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
+conda activate /data/mbressan/.conda/envs/tf_gpu
+
+python pfn_train.py --signal $1 --background $2 -depth $3 -width $4 -epochs $5 -lr $6 -bs $7 -RLRpat $8 -ESpat $9 -RLRfact ${10} --flag ${11}

@@ -1,0 +1,1 @@
+/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_REPROCESSED.root:cells /data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_REPROCESSED.root:cells 6 128 75 2e-4 512 3 5 0.5 REPROCESSED
