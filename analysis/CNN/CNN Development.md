@@ -5,6 +5,15 @@ tags:
 # Overview
 
 
+> [!Todo]
+> - [ ] Convert to HDF5 source (medium)
+ >- [ ] Figure out why tf we're not improving (HARD), see below and [Feb 14 Group meeting](../../../Feb%2014%20Group%20meeting.md)
+> - [ ] ~~Move from $\pi^{0}$ data to ALPs data (HDF5 incl.) MEDIUM~~
+> - [ ] Annotate for hyper-parameter tuning MEDIUM
+
+
+
+
 # Notes
 
 ## Iteration 1:
@@ -48,12 +57,12 @@ Switched from SGD to Adam, which seemed to improve convergence. Why this worked 
 
 > [!Todo] Current Requirements
 > - [ ] Test with different energies with no tranining
-> - [ ] The error rate here feels too good, and I worry that I somehow trained on testing data
-> - [ ] Vectorize assignment operations, 🔺
+> - [x] The error rate here feels too good, and I worry that I somehow trained on testing data
+> - [x] Vectorize assignment operations, 🔺
 > - [ ] Use lowered density energy to resize and see if that changes
-> - [ ] Add a README on how to plot this and how it works to run
+> - [x] Add a README on how to plot this and how it works to run
 > - [ ] Make a presentation about how the CNN works with images and all
-> - [ ] Group meeting tomorrow morning, I can keep working on it before the meetings
+> - [x] Group meeting tomorrow morning, I can keep working on it before the meetings
 
 Testing with more data is a great way to put more work into it.
 I can also test with 0:100 training testing to confirm there's no overlap
@@ -320,6 +329,7 @@ Plus, we're plateauing at 53% because in this dataset that's the ratio of photon
 ![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250213211242.png)
 
 One informative part about the function of the data though, was the graph below
+
 ![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250213211326.png)
 The photon count does increase in the second layer, which makes sense given how I know it's designed.
 Essentially, I think the incredible sparsity is the reason my current techniques keep failing and I need to accommodate.
@@ -327,3 +337,57 @@ Essentially, I think the incredible sparsity is the reason my current techniques
 - Above seems to confirm the reason
 - Here too: https://www.nature.com/articles/s41598-023-47437-6
 - https://arxiv.org/pdf/1711.10275
+
+
+Weekly update to Lauren
+
+>I can type up my updates for the week here, I'd love to talk to you about it sooner than later cause I was having a lot of trouble getting the model to perform better than random chance. Below is a quick summary of what I did and what I think is going on!
+>
+>TLDR: Models aren't improving and staying at 53%, I'm not sure why. I suspect either the data is too sparse to work well with a CNN, or I'm missing a fundamental component. This ate up so much of my time that I wasn't able to annotate the methods for the hyperfine tuning later, or properly switch to hdf5. In hindsight I probably should have paced my time better. The code is on github, but is very poorly documented since I started throwing things at the wall to no avail. Notes are attached, the subheading is Iteration 3 for what I did this week (though it doesn't include information on the last model, since I haven't yet typed it up)
+>
+>1. Got lxplus all working so I can run models on it now and have been
+>2. Implemented the new architecture I was talking about last week. This is where the troubles started. Just like the previous model, on first run it reached it's peak accuracy of 53%. The architecture was not considerably different from the last, but enough so that the issue pointed toward something I did wrong shared in the models. My first thought was that it was normalization, so I made a custom normalization class to see if different normalization techniques even marginally improved the model performance. It didn't. It was around this time that I implemented a braking system, where if the performance didn't improve I then tried implementing a resnet architecture (tried being key word here, it was my first time doing that). I had already read that resnet helps with models whose error rates increase with larger layer depth, so I was thinking that it was possible that the data was having trouble with even the two layers from my initial test bench model. Same performance.
+ >
+>3. Then I wrote some data analysis code since by that point I was worried that there was something more fundamental going on. The things I mainly checked from the data were:
+ >
+>4. The balance of the data
+>5. Standard statistics on each layer (sparsity,standard deviation, mean, etc)
+>6. I tried making some useful statistics on the weighted positions and the shower width, but those I was a bit shaky on
+>7. Basic layer by layer correlation tests so I could check my preprocessing
+>
+>The results there that were most helpful, was that my preprocessing didn't change fundamental features about the data (adjacent layers were still correlated), energies were concentrated in the first two layers in a predictable fashion, and that the data was 99.9% sparse. The sparsity was what I currently think is causing the issue. My understanding of how convolutional networks is admittedly limited, but most of the work I've already done and references I've already used to understand it has been in the context of substantially more dense data. I'm suspicious that not accounting for this is causing a big problem, but I'm not sure how to reconcile it. The data might be so sparse and clustered that when the convolutions happen and then pooling, the signal gets drowned out by the noise. What I've done so far hasn't just shown marginal improvement, it's shown none. Also, the source of the 53% accuracy rate ended up just being the data's ratio of event-to-non-event. None of my models thus far break it within uncertainty. I attached the ROC of this model to the chat, I haven't actually plotted the ROC of the next model but the actual data suggests it's the same. I have my notes for what I did so far that I'll attach shortly as well, which include the graphs. After this I did two things,
+>
+>1. research dive, I wanted to see other examples of CNNs implemented on sparse data. An issue I saw consistently was that a lot of computational power was wasted, and in the papers I read through they also seemed to suggest sparse CNNs also performed better. The papers I read are also in the notes! Our case was different, but the data from the papers referred to sparse point projection data from MRI scans. I have more reading to do on this, I found a few libraries which might work but I'm not really sure how sparse convolutions operate and am still unsure if this is really my problem
+>2. I went back to data analysis, to try and come up with a more informed technique. Everything that I did here was honestly just informed guessing so I'm totally open to any suggestions you have, it was what I hoped to discuss in the meeting. I ran some more thorough layer-by-layer spread calculations on the data. The spread in the initial layer was asymmetric, so I tried an asymmetric kernel. Midlayers because I wanted to capture more features in a single block I widened the kernel to a 5x5, then I figured later kernels didn't need that spread since there isn't much data so I went back down to a smaller kernel.
+>
+>Ontop of that I reduced the dropout from .3 to .1. Still no improvement. Not only that, the behavior was identical (random chance).
+>
+>Overall I'm just really stuck. I'm clearly reaching some fundamental issue but I'm not sure if it's me and how I inherently program, or something with the data. Any help you could give me would be _so_ appreciated. Especially near the end I was really unsure in the tricks I did to get this to work. My suspicion is that if it isn't me (which to be clear I'm not confident saying), then I'm not sure a CNN is a good fit for this dataset. The data is really sparse, and I think that's making it hard to extract features that aren't instantly drowned.
+>
+>Hope the move goes well!
+^update
+
+- Wait what if I process the data and *make* it dense? Like, I do a DFT. I need to non-localize my events. O lose efficiency, but I didnt need that. Would that work? I should read into this first, can it even learn if I obfuscate the features?
+	- Shit how would I even make the classifier work? I'd need to undo the DFT at some point. Like the labels on the data get thrown completely out if I do a DFT, right?
+- I could also work on scaling the data, back with the initial meeting Lauren mentioned there was another preprocessing method? If I do anything it's this first. I need to go back to basics
+
+
+https://www.sciencedirect.com/science/article/pii/S1359431125000390
+
+http://ecmlpkdd2017.ijs.si/papers/paperID11.pdf
+
+Medical point cloud data thus far has been the most helpful cause it's both 3D, and sparse.
+
+ELECTRO HW AND DISCRETE NOOO ~ 3hrs
+
+***
+## Iteration 4
+
+
+- We expect better performance on $\pi^{0}$ than we do on the ALPS because $\pi^{0}$ data is more spread out and distinct
+- Because there is examples of papers which at least perform decently, it's likely something going on with my preprocessing/ architecture over an **inherency** in the data
+- https://www.sciencedirect.com/science/article/pii/S0168900219312999
+- The goal of what I'm doing is to replicate previous studies before we go and say that we did a new thing.
+- Switch over to the hdf5 style **first**, it has pre-normalized cell energies so I wouldn't need to worry about that.
+- Thank **GOD** that it's not like a data issue
+- The GNN has a YAML file it reads in and runs it all against, the fork is `11-gnn` inside the configs file.

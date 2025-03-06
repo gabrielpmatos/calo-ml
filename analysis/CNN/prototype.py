@@ -9,10 +9,10 @@ from torch.optim import lr_scheduler
 import os
 import sys
 import torch.nn.functional as F
+from modelEvaluator import evaluate_model, plot_roc_curve, plot_prediction_distribution, evaluate_training_epoch
 
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 from preprocess import _zip_events
-from normalizer import CalorimeterNormalizer, apply_normalization
 
 
 # Keep your original preprocessing exactly as is
@@ -208,8 +208,74 @@ class CalorimeterResNet(nn.Module):
         return x
 
 
+# Modified training function to include ROC evaluation
+def train_epoch(model, train_loader, optimizer, criterion, device):
+    """Run one epoch of training
+
+    Args:
+        model: PyTorch model
+        train_loader: DataLoader for training data
+        optimizer: PyTorch optimizer
+        criterion: Loss function
+        device: Device to run training on
+
+    Returns:
+        dict: Training metrics for this epoch
+    """
+    model.train()
+    train_loss = 0
+    correct = 0
+    total = 0
+
+    for data, targets in train_loader:
+        data = data.to(device)
+        targets = targets.to(device).float().view(-1, 1)
+
+        optimizer.zero_grad()
+        outputs = model(data)
+        loss = criterion(outputs, targets)
+        loss.backward()
+        optimizer.step()
+
+        train_loss += loss.item()
+        correct += ((outputs > 0.5).float() == targets).sum().item()
+        total += targets.size(0)
+
+    return {"loss": train_loss / len(train_loader), "acc": 100 * correct / total}
+
+
+def validate_epoch(model, val_loader, criterion, device):
+    """Run one epoch of validation
+
+    Args:
+        model: PyTorch model
+        val_loader: DataLoader for validation data
+        criterion: Loss function
+        device: Device to run validation on
+
+    Returns:
+        dict: Validation metrics for this epoch
+    """
+    model.eval()
+    val_loss = 0
+    correct = 0
+    total = 0
+
+    with torch.no_grad():
+        for data, targets in val_loader:
+            data = data.to(device)
+            targets = targets.to(device).float().view(-1, 1)
+
+            outputs = model(data)
+            val_loss += criterion(outputs, targets).item()
+            correct += ((outputs > 0.5).float() == targets).sum().item()
+            total += targets.size(0)
+
+    return {"loss": val_loss / len(val_loader), "acc": 100 * correct / total}
+
+
 def train_model(model, train_data, val_data, batch_size=32, n_epochs=20, device="cuda"):
-    """Training loop with improved monitoring and early stopping"""
+    """Training loop with ROC curve evaluation"""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
@@ -219,15 +285,16 @@ def train_model(model, train_data, val_data, batch_size=32, n_epochs=20, device=
     model = model.to(device)
     criterion = nn.BCELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-5)
-    scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3)  # Fixed import
+    scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3)
 
-    # Create directory for plots if it doesn't exist
+    # Create directories
     os.makedirs("training_plots", exist_ok=True)
 
     # For tracking metrics
-    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": [], "lr": []}
+    history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": [], "lr": [], "roc_auc": []}
 
     best_val_loss = float("inf")
+    best_roc_auc = 0.0
     patience = 5
     patience_counter = 0
     best_model = None
@@ -235,66 +302,37 @@ def train_model(model, train_data, val_data, batch_size=32, n_epochs=20, device=
     for epoch in range(n_epochs):
         # Training phase
         model.train()
-        train_loss = 0
-        train_correct = 0
-        train_total = 0
-
-        for data, targets in train_loader:
-            data = data.to(device)
-            targets = targets.to(device).float().view(-1, 1)
-
-            optimizer.zero_grad()
-            outputs = model(data)
-            loss = criterion(outputs, targets)
-            loss.backward()
-            optimizer.step()
-
-            train_loss += loss.item()
-            train_correct += ((outputs > 0.5).float() == targets).sum().item()
-            train_total += targets.size(0)
+        train_metrics = train_epoch(model, train_loader, optimizer, criterion, device)
 
         # Validation phase
         model.eval()
-        val_loss = 0
-        val_correct = 0
-        val_total = 0
+        val_metrics = validate_epoch(model, val_loader, criterion, device)
 
-        with torch.no_grad():
-            for data, targets in val_loader:
-                data = data.to(device)
-                targets = targets.to(device).float().view(-1, 1)
-
-                outputs = model(data)
-                val_loss += criterion(outputs, targets).item()
-                val_correct += ((outputs > 0.5).float() == targets).sum().item()
-                val_total += targets.size(0)
-
-        # Calculate epoch metrics
-        epoch_train_loss = train_loss / len(train_loader)
-        epoch_val_loss = val_loss / len(val_loader)
-        epoch_train_acc = 100 * train_correct / train_total
-        epoch_val_acc = 100 * val_correct / val_total
-        current_lr = optimizer.param_groups[0]["lr"]
+        # ROC evaluation
+        roc_auc = evaluate_training_epoch(model, val_loader, device, epoch)
 
         # Update history
-        history["train_loss"].append(epoch_train_loss)
-        history["val_loss"].append(epoch_val_loss)
-        history["train_acc"].append(epoch_train_acc)
-        history["val_acc"].append(epoch_val_acc)
-        history["lr"].append(current_lr)
+        history["train_loss"].append(train_metrics["loss"])
+        history["val_loss"].append(val_metrics["loss"])
+        history["train_acc"].append(train_metrics["acc"])
+        history["val_acc"].append(val_metrics["acc"])
+        history["lr"].append(optimizer.param_groups[0]["lr"])
+        history["roc_auc"].append(roc_auc)
 
         # Print metrics
         print(f"Epoch {epoch+1}/{n_epochs}")
-        print(f"Train Loss: {epoch_train_loss:.4f}, Train Acc: {epoch_train_acc:.1f}%")
-        print(f"Val Loss: {epoch_val_loss:.4f}, Val Acc: {epoch_val_acc:.1f}%")
-        print(f"Learning Rate: {current_lr:.6f}\n")
+        print(f"Train Loss: {train_metrics['loss']:.4f}, Train Acc: {train_metrics['acc']:.1f}%")
+        print(f"Val Loss: {val_metrics['loss']:.4f}, Val Acc: {val_metrics['acc']:.1f}%")
+        print(f"ROC AUC: {roc_auc:.4f}")
+        print(f"Learning Rate: {optimizer.param_groups[0]['lr']:.6f}\n")
 
         # Save plots
         plot_training_curves(history, save_path=f"training_plots/curves_epoch_{epoch+1}.png")
 
-        # Early stopping check
-        if epoch_val_loss < best_val_loss:
-            best_val_loss = epoch_val_loss
+        # Early stopping check (now considering both validation loss and ROC AUC)
+        if val_metrics["loss"] < best_val_loss or roc_auc > best_roc_auc:
+            best_val_loss = min(val_metrics["loss"], best_val_loss)
+            best_roc_auc = max(roc_auc, best_roc_auc)
             best_model = model.state_dict().copy()
             torch.save(best_model, "best_model.pth")
             patience_counter = 0
@@ -305,7 +343,7 @@ def train_model(model, train_data, val_data, batch_size=32, n_epochs=20, device=
                 break
 
         # Learning rate scheduling
-        scheduler.step(epoch_val_loss)
+        scheduler.step(val_metrics["loss"])
 
     # Load best model
     if best_model is not None:
@@ -353,68 +391,48 @@ def plot_training_curves(history, save_path="training_curves.png"):
 
 
 def main():
-    # Load data
+    """Main function with enhanced evaluation"""
+    # Load and process data (your existing data loading code)
     pi0_path = Path("data/pi0_60_GeV_10k.root")
-    pi0_cells, _, _, _ = _zip_events(pi0_path, "physics")
     gamma_path = Path("data/gamma_60_GeV_10k.root")
+
+    print("Loading data...")
+    pi0_cells, _, _, _ = _zip_events(pi0_path, "physics")
     gamma_cells, _, _, _ = _zip_events(gamma_path, "physics")
 
-    # Process calorimeter data
-    print("Processing pi0 data...")
+    print("Processing calorimeter data...")
     X_pi0 = process_calorimeter_data(pi0_cells)
-    print("Processing gamma data...")
     X_gamma = process_calorimeter_data(gamma_cells)
 
-    # Combine datasets
     X = torch.cat([X_pi0, X_gamma])
     y = torch.cat([torch.ones(len(X_pi0)), torch.zeros(len(X_gamma))])
 
-    # Create initial dataset before splitting
+    # Create datasets and normalize (your existing normalization code)
     dataset = TensorDataset(X, y)
-
-    # Split dataset first
     train_size = int(0.8 * len(dataset))
     val_size = len(dataset) - train_size
-    train_dataset, val_dataset = random_split(dataset, [train_size, val_size])
+    train_data, val_data = random_split(dataset, [train_size, val_size])
 
-    # Extract tensors from datasets for normalization
-    X_train = torch.stack([x for x, _ in train_dataset])
-    X_val = torch.stack([x for x, _ in val_dataset])
-    y_train = torch.stack([y for _, y in train_dataset])
-    y_val = torch.stack([y for _, y in val_dataset])
-
-    # Initialize and apply normalization
-    normalizer = CalorimeterNormalizer(strategy="layer_wise")
-
-    # Fit normalizer on training data only
-    print("Applying normalization...")
-    X_train_norm, X_val_norm, _, normalizer = apply_normalization(
-        train_data=X_train,
-        val_data=X_val,
-        strategy="global",  # Try different strategies: 'global', 'log', 'robust'
-    )
-
-    # Create new datasets with normalized data
-    train_data = TensorDataset(X_train_norm, y_train)
-    val_data = TensorDataset(X_val_norm, y_val)
-
-    # Create data loaders
-    # train_loader = DataLoader(train_data, batch_size=32, shuffle=True)
-    # val_loader = DataLoader(val_data, batch_size=32)
-
-    # Initialize and train modelf
-    print("Initializing model...")
+    print("Training model with ROC evaluation...")
     model = CalorimeterResNet(input_shape=X.shape[1:])
     trained_model, history = train_model(model, train_data, val_data)
 
-    # Plot training curves
-    plot_training_curves(history, save_path="training_plots/final_curves.png")
+    # Final evaluation
+    val_loader = DataLoader(val_data, batch_size=32)
+    final_results = evaluate_model(
+        trained_model, val_loader, device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    )
 
-    return trained_model, normalizer  # Return normalizer for future use
+    # Plot final ROC curve and prediction distributions
+    plot_roc_curve(final_results, save_path="training_plots/final_roc_curve.png")
+    plot_prediction_distribution(final_results, save_path="training_plots/final_predictions.png")
+
+    print(f"\nFinal ROC AUC: {final_results['roc_auc']:.4f}")
+
+    return trained_model, history, final_results
 
 
 if __name__ == "__main__":
-    trained_model, normalizer = main()
+    trained_model, history, final_results = main()
     torch.save(trained_model.state_dict(), "trained_model.pth")
-# if __name__ == "__main__":
-#     main()
+    torch.save(history, "training_history.pth")

@@ -84,10 +84,6 @@ def process_calorimeter_data(cells, bin_size=72):
     y_idx = ak.unflatten(np.digitize(ak.flatten(cells.y), y_bins) - 1, cell_counts)
     layer_idx = cells.l - 1
 
-    # Validity mask (0 <= indices < 64)
-
-    # Filter valid cells
-
     # Convert to numpy arrays
     event_np = ak.to_numpy(ak.flatten(event_indices))
     layer_np = ak.to_numpy(ak.flatten(layer_idx))
