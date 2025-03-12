@@ -12,9 +12,10 @@ import seaborn as sns
 from torch.optim import lr_scheduler
 import time
 import gc  # For garbage collection
-
+import pickle
+import os.path
 # Define paths
-MAIN_PATH = "/eos/user/l/llarson/public/Merged_VLL/ALP_HDF5/"
+MAIN_PATH = "/data/azamer/ALP_HDF5/"
 TRAIN_PATH = MAIN_PATH + "single_photon_alp_gnn_TRAIN.h5"
 TEST_PATH = MAIN_PATH + "single_photon_alp_gnn_TEST.h5"
 VAL_PATH = MAIN_PATH + "single_photon_alp_gnn_VAL.h5"
@@ -39,17 +40,42 @@ class CalorimeterDataset(Dataset):
             cache_size: Size of the cache for processed events
         """
         self.file_path = file_path
+        cache_file = f"{os.path.basename(file_path)}_coords_cache.pkl"
         self.normalization = normalization
         self.grid_size = grid_size
         self.batch_size = batch_size
         self.cache_size = cache_size
+        if os.path.exists(cache_file):
+            print(f"Loading coordinate ranges from cache: {cache_file}")
+            with open(cache_file, 'rb') as f:
+                cache_data = pickle.load(f)
+                self.x_min = cache_data['x_min']
+                self.x_max = cache_data['x_max']
+                self.y_min = cache_data['y_min']
+                self.y_max = cache_data['y_max']
+            coordinate_ranges_loaded = True
+        else:
+            coordinate_ranges_loaded = False
         
         # Open the file to get dataset size and calculate coordinate ranges
         with h5py.File(file_path, 'r') as f:
             self.n_events = len(f['jets'])
             
             # Calculate global coordinate ranges using batched processing
-            self.calculate_coordinate_ranges(f)
+            # Calculate global coordinate ranges only if not loaded from cache
+            if not coordinate_ranges_loaded:
+                self.calculate_coordinate_ranges(f)
+                
+                # Save to cache after calculating
+                cache_data = {
+                    'x_min': self.x_min,
+                    'x_max': self.x_max,
+                    'y_min': self.y_min,
+                    'y_max': self.y_max
+                }
+                with open(cache_file, 'wb') as f:
+                    pickle.dump(cache_data, f)
+                print(f"Saved coordinate ranges to cache: {cache_file}")
             
             # Get truth labels - this is small enough to keep in memory
             self.labels = f['jets']['truth_label'][:]
@@ -586,7 +612,7 @@ def main():
     test_dataset = CalorimeterDataset(TEST_PATH, normalization='cluster')
     
     # Create data loaders - use a smaller batch size for large datasets
-    batch_size = 32  # Adjust based on GPU memory
+    batch_size = 8  # Adjust based on GPU memory
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=2)
     val_loader = DataLoader(val_dataset, batch_size=batch_size, num_workers=2)
     test_loader = DataLoader(test_dataset, batch_size=batch_size, num_workers=2)
