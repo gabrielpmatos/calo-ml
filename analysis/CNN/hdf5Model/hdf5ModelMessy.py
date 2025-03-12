@@ -28,16 +28,12 @@ class CalorimeterDataset(Dataset):
     Memory-efficient dataset that loads and processes data on demand
     """
     def __init__(self, file_path, normalization='cluster', grid_size=64, 
-                 batch_size=1000, cache_size=100):
+                batch_size=1000, cache_size=10000, preload_events=1000):
         """
-        Initialize the dataset
-        
-        Args:
-            file_path: Path to HDF5 file
-            normalization: Energy normalization method ('raw', 'cluster', 'max_cell')
-            grid_size: Size of spatial grid
-            batch_size: Number of events to process in one batch (for coordinate range calculation)
-            cache_size: Size of the cache for processed events
+        Initialize with optimizations:
+        - Larger cache (10000 instead of 100)
+        - Option to preload common events
+        - Keep file handle open
         """
         self.file_path = file_path
         cache_file = f"{os.path.basename(file_path)}_coords_cache.pkl"
@@ -45,6 +41,8 @@ class CalorimeterDataset(Dataset):
         self.grid_size = grid_size
         self.batch_size = batch_size
         self.cache_size = cache_size
+        
+        # Load coordinate ranges from cache if available (unchanged)
         if os.path.exists(cache_file):
             print(f"Loading coordinate ranges from cache: {cache_file}")
             with open(cache_file, 'rb') as f:
@@ -57,33 +55,47 @@ class CalorimeterDataset(Dataset):
         else:
             coordinate_ranges_loaded = False
         
-        # Open the file to get dataset size and calculate coordinate ranges
-        with h5py.File(file_path, 'r') as f:
-            self.n_events = len(f['jets'])
-            
-            # Calculate global coordinate ranges using batched processing
-            # Calculate global coordinate ranges only if not loaded from cache
-            if not coordinate_ranges_loaded:
-                self.calculate_coordinate_ranges(f)
-                
-                # Save to cache after calculating
-                cache_data = {
-                    'x_min': self.x_min,
-                    'x_max': self.x_max,
-                    'y_min': self.y_min,
-                    'y_max': self.y_max
-                }
-                with open(cache_file, 'wb') as f:
-                    pickle.dump(cache_data, f)
-                print(f"Saved coordinate ranges to cache: {cache_file}")
-            
-            # Get truth labels - this is small enough to keep in memory
-            self.labels = f['jets']['truth_label'][:]
+        # Keep file handle open instead of reopening for each event
+        print(f"Opening HDF5 file: {file_path}")
+        self.h5_file = h5py.File(file_path, 'r')
+        self.n_events = len(self.h5_file['jets'])
+        
+        # Calculate coordinate ranges if needed (unchanged)
+        if not coordinate_ranges_loaded:
+            self.calculate_coordinate_ranges()
+            cache_data = {
+                'x_min': self.x_min,
+                'x_max': self.x_max,
+                'y_min': self.y_min,
+                'y_max': self.y_max
+            }
+            with open(cache_file, 'wb') as f:
+                pickle.dump(cache_data, f)
+            print(f"Saved coordinate ranges to cache: {cache_file}")
+        
+        # Get truth labels - small enough to keep in memory
+        self.labels = self.h5_file['jets']['truth_label'][:]
         
         # Initialize cache for processed events
         self.cache = {}
+        
+        # Precalculate bins (improves performance)
+        self.x_bins = np.linspace(self.x_min, self.x_max, self.grid_size + 1)
+        self.y_bins = np.linspace(self.y_min, self.y_max, self.grid_size + 1)
+        
+        # Preload most common events to reduce disk access
+        if preload_events > 0:
+            print(f"Preloading {preload_events} events into cache...")
+            for i in range(min(preload_events, self.n_events)):
+                self.process_event(i)
+            print("Preloading complete")
+        
         print(f"Dataset initialized with {self.n_events} events")
     
+    def __del__(self):
+        """Close file when object is destroyed"""
+        if hasattr(self, 'h5_file') and self.h5_file is not None:
+            self.h5_file.close()
     def calculate_coordinate_ranges(self, h5file):
         """
         Calculate global x, y coordinate ranges from the dataset
@@ -148,35 +160,30 @@ class CalorimeterDataset(Dataset):
         if event_idx in self.cache:
             return self.cache[event_idx]
         
-        # Load event data from HDF5 file
-        with h5py.File(self.file_path, 'r') as f:
-            consts = f['consts'][event_idx]
-            
-            # Get cell coordinates and layer information
-            x = consts['cell_x']
-            y = consts['cell_y']
-            l = consts['cell_l']
-            
-            # Get energy values based on normalization
-            if self.normalization == 'cluster':
-                e = consts['cell_e_div_cluster_e']
-            elif self.normalization == 'max_cell':
-                e = consts['cell_e_div_max_e_cell_e']
-            else:  # default to raw
-                e = consts['cell_e']
+        # Load event data directly from open HDF5 file
+        consts = self.h5_file['consts'][event_idx]
         
-        # Create energy grid for this event
-        grid = self.create_grid(x, y, e, l)
+        # Get cell coordinates and layer information
+        x = consts['cell_x']
+        y = consts['cell_y']
+        l = consts['cell_l']
+        
+        # Get energy values based on normalization
+        if self.normalization == 'cluster':
+            e = consts['cell_e_div_cluster_e']
+        elif self.normalization == 'max_cell':
+            e = consts['cell_e_div_max_e_cell_e']
+        else:  # default to raw
+            e = consts['cell_e']
+        
+        # Create energy grid for this event with vectorized approach
+        grid = self.create_grid_vectorized(x, y, e, l)
         
         # Add to cache if not full
         if len(self.cache) < self.cache_size:
             self.cache[event_idx] = grid
-        elif event_idx in self.cache:
-            # If already in cache but we've modified it, update it
-            self.cache[event_idx] = grid
         
         return grid
-    
     def create_grid(self, x, y, e, l):
         """
         Create energy grid for a single event
@@ -209,7 +216,31 @@ class CalorimeterDataset(Dataset):
             grid[l_idx[i], x_idx[i], y_idx[i]] += e_valid[i]
         
         return torch.FloatTensor(grid)
-    
+    def create_grid_vectorized(self, x, y, e, l):
+        """
+        Vectorized grid creation (much faster)
+        """
+        # Filter cells with non-zero energy
+        valid = e > 0
+        x_valid = x[valid]
+        y_valid = y[valid]
+        e_valid = e[valid]
+        l_valid = l[valid].astype(int)
+        
+        if len(e_valid) == 0:
+            # No valid cells, return zeros
+            return torch.zeros((6, self.grid_size, self.grid_size), dtype=torch.float32)
+        
+        # Digitize coordinates (use precalculated bins)
+        x_idx = np.clip(np.digitize(x_valid, self.x_bins) - 1, 0, self.grid_size - 1)
+        y_idx = np.clip(np.digitize(y_valid, self.y_bins) - 1, 0, self.grid_size - 1)
+        l_idx = np.clip(l_valid - 1, 0, 5)  # 0-5 for 6 layers
+        
+        # Create energy grid with vectorized filling
+        grid = np.zeros((6, self.grid_size, self.grid_size), dtype=np.float32)
+        np.add.at(grid, (l_idx, x_idx, y_idx), e_valid)
+        
+        return torch.FloatTensor(grid)
     def __len__(self):
         """Return the number of events in the dataset"""
         return self.n_events
@@ -307,7 +338,7 @@ class CalorimeterCNN(nn.Module):
 
 def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     """
-    Train the CNN model with early stopping and learning rate reduction
+    Train the CNN model with memory optimizations
     """
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
@@ -315,7 +346,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     model = model.to(device)
     criterion = nn.BCELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-5)
-    scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3)
+    scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
     
     # For tracking metrics
     history = {
@@ -323,7 +354,8 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
         "val_loss": [], 
         "train_acc": [], 
         "val_acc": [], 
-        "lr": []
+        "lr": [],
+        "epoch_times": []
     }
     
     best_val_loss = float("inf")
@@ -332,15 +364,27 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     best_model = None
     
     for epoch in range(n_epochs):
-        start_time = time.time()
+        epoch_start = time.time()
         
         # Training phase
         model.train()
         train_loss = 0
         train_correct = 0
         train_total = 0
+        batch_times = []
+        epoch_start = time.time()
+        data_load_time = 0
+        compute_time = 0
+
         
         for batch_idx, (data, targets) in enumerate(train_loader):
+            data_load_end = time.time()
+            if batch_idx > 0:  # Skip first batch timing
+                data_load_time += data_load_end - batch_end
+            
+            # Forward/backward pass timing
+            compute_start = time.time()
+            
             data = data.to(device)
             targets = targets.to(device).float().view(-1, 1)
             
@@ -354,9 +398,23 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
             train_correct += ((outputs > 0.5).float() == targets).sum().item()
             train_total += targets.size(0)
             
-            # Print progress
-            if (batch_idx + 1) % 100 == 0:
-                print(f"  Batch {batch_idx+1}/{len(train_loader)}, Loss: {loss.item():.4f}")
+            # Track batch time
+            batch_end = time.time()
+            compute_time += batch_end - compute_start
+            
+            # More accurate remaining time estimate
+            if batch_idx > 0 and batch_idx % 10 == 0:
+                elapsed = time.time() - epoch_start
+                batches_done = batch_idx + 1
+                sec_per_batch = elapsed / batches_done
+                remaining = (len(train_loader) - batches_done) * sec_per_batch
+                
+                print(f"  Batch {batch_idx+1}/{len(train_loader)}, "
+                    f"Loss: {loss.item():.4f}, "
+                    f"Avg batch: {sec_per_batch:.3f}s, "
+                    f"Data loading: {data_load_time/batches_done:.3f}s, "
+                    f"Compute: {compute_time/batches_done:.3f}s, "
+                    f"Est. remaining: {remaining/60:.1f} min")
             
             # Free up memory
             del data, targets, outputs
@@ -394,7 +452,10 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
         epoch_train_acc = 100 * train_correct / train_total
         epoch_val_acc = 100 * val_correct / val_total
         current_lr = optimizer.param_groups[0]["lr"]
-        epoch_time = time.time() - start_time
+        epoch_time = time.time() - epoch_start
+        history["epoch_times"].append(epoch_time)
+        print(f"Epoch {epoch+1}/{n_epochs} completed in {epoch_time/60:.1f} minutes")
+        
         
         # Update history
         history["train_loss"].append(epoch_train_loss)
@@ -597,7 +658,7 @@ def evaluate_model(model, test_loader, device="cuda"):
 
 
 def main():
-    """Main function to run the pipeline"""
+    """Main function with performance optimizations"""
     # Create output directory
     os.makedirs("output", exist_ok=True)
     
@@ -605,20 +666,65 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    # Create datasets with memory-efficient loading
+    # Try smaller grid size if full resolution isn't critical
+    grid_size = 32  # Reduce from 64 to 32 for faster processing
+    
+    # Create datasets with optimizations
     print("Creating datasets...")
-    train_dataset = CalorimeterDataset(TRAIN_PATH, normalization='cluster')
-    val_dataset = CalorimeterDataset(VAL_PATH, normalization='cluster')
-    test_dataset = CalorimeterDataset(TEST_PATH, normalization='cluster')
+    train_dataset = CalorimeterDataset(
+        TRAIN_PATH, 
+        normalization='cluster',
+        grid_size=grid_size,
+        cache_size=10000,  # Much larger cache
+        preload_events=1000  # Preload common events
+    )
     
-    # Create data loaders - use a smaller batch size for large datasets
-    batch_size = 8  # Adjust based on GPU memory
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=2)
-    val_loader = DataLoader(val_dataset, batch_size=batch_size, num_workers=2)
-    test_loader = DataLoader(test_dataset, batch_size=batch_size, num_workers=2)
+    val_dataset = CalorimeterDataset(
+        VAL_PATH, 
+        normalization='cluster',
+        grid_size=grid_size,
+        cache_size=5000,
+        preload_events=500
+    )
+    test_dataset = CalorimeterDataset(
+        TEST_PATH, 
+        normalization='cluster',
+        grid_size=grid_size,
+        cache_size=5000,
+        preload_events=500
+    )
+    # Balance batch size with available memory
+    # Start with smaller batches and increase if stable
+    batch_size = 16
     
-    # Initialize model with proper input shape
-    model = CalorimeterCNN(input_shape=(6, 64, 64))
+    # Create data loaders with optimized settings
+    train_loader = DataLoader(
+        train_dataset, 
+        batch_size=batch_size, 
+        shuffle=True, 
+        num_workers=2,  # Optimize based on CPU cores
+        pin_memory=True,  # Faster data transfer to GPU
+        persistent_workers=True  # Keep workers alive between batches
+    )
+    
+    val_loader = DataLoader(
+        val_dataset, 
+        batch_size=batch_size, 
+        num_workers=2,
+        pin_memory=True,
+        persistent_workers=True
+    )
+    test_loader = DataLoader(
+        test_dataset, 
+        batch_size=batch_size, 
+        num_workers=2,
+        pin_memory=True,
+        persistent_workers=True
+    )
+    
+    # Initialize model with the proper input shape
+    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
+    print(model)
     print(model)
     
     # Train model
