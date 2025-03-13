@@ -11,9 +11,12 @@ from preprocess import _zip_events
 
 
 # 1. Load and process data
-pi0_path = Path("data/pi0_60_GeV_10k.root")
+print("shoop")
+pi0_path = Path("/eos/user/a/azamer/calo-ml/analysis/CNN/data/pi0_60_GeV_ssv_10k.root")
+print(pi0_path)
+print("shoop")
 pi0_cells, _, _, _ = _zip_events(pi0_path, "physics")
-gamma_path = Path("data/gamma_60_GeV_10k.root")
+gamma_path = Path("/eos/user/a/azamer/calo-ml/analysis/CNN/data/gamma_60_GeV_ssv_10k.root")
 gamma_cells, _, _, _ = _zip_events(gamma_path, "physics")
 
 # 2. Process data

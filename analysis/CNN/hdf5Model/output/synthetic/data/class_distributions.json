@@ -1,0 +1,44 @@
+{
+    "train": {
+        "labels": [
+            0,
+            1
+        ],
+        "counts": [
+            511,
+            489
+        ],
+        "percentages": [
+            51.1,
+            48.9
+        ]
+    },
+    "validation": {
+        "labels": [
+            0,
+            1
+        ],
+        "counts": [
+            502,
+            498
+        ],
+        "percentages": [
+            50.2,
+            49.8
+        ]
+    },
+    "test": {
+        "labels": [
+            0,
+            1
+        ],
+        "counts": [
+            459,
+            541
+        ],
+        "percentages": [
+            45.9,
+            54.1
+        ]
+    }
+}
