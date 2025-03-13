@@ -775,7 +775,7 @@ def main():
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
 
     # Create training data loader with reduced batch size if needed
-    batch_size = 32  # Start with smaller batch size
+    batch_size = 16  # Start with smaller batch size
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
