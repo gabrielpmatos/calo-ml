@@ -15,10 +15,11 @@ import gc  # For garbage collection
 import pickle
 import os.path
 # Define paths
+from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 MAIN_PATH = "/data/azamer/ALP_HDF5/"
-TRAIN_PATH = MAIN_PATH + "single_photon_alp_gnn_TRAIN.h5"
-TEST_PATH = MAIN_PATH + "single_photon_alp_gnn_TEST.h5"
-VAL_PATH = MAIN_PATH + "single_photon_alp_gnn_VAL.h5"
+TRAIN_PATH = MAIN_PATH + "preprocessed/train_data_metadata.json"
+TEST_PATH = MAIN_PATH + "preprocessed/test_data_metadata.json"
+VAL_PATH = MAIN_PATH + "preprocessed/val_data_metadata.json"
 
 # Create output directory for plots and models
 os.makedirs("output", exist_ok=True)
@@ -339,11 +340,12 @@ class CalorimeterCNN(nn.Module):
 def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     """
     Train the CNN model with memory optimizations
+    Keep timing measurements in the same places
     """
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    model = model.to(device)
+    # model = model.to(device)
     criterion = nn.BCELoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-5)
     scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
@@ -375,7 +377,6 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
         epoch_start = time.time()
         data_load_time = 0
         compute_time = 0
-
         
         for batch_idx, (data, targets) in enumerate(train_loader):
             data_load_end = time.time()
@@ -402,7 +403,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
             batch_end = time.time()
             compute_time += batch_end - compute_start
             
-            # More accurate remaining time estimate
+            # More accurate remaining time estimate - KEEP SAME TIMING CODE
             if batch_idx > 0 and batch_idx % 10 == 0:
                 elapsed = time.time() - epoch_start
                 batches_done = batch_idx + 1
@@ -418,7 +419,8 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
             
             # Free up memory
             del data, targets, outputs
-            torch.cuda.empty_cache() if torch.cuda.is_available() else None
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
         
         # Validation phase
         model.eval()
@@ -658,74 +660,61 @@ def evaluate_model(model, test_loader, device="cuda"):
 
 
 def main():
-    """Main function with performance optimizations"""
+    """Main function using preprocessed data"""
     # Create output directory
     os.makedirs("output", exist_ok=True)
+    
+    # Clear GPU memory first
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        gc.collect()
     
     # Set device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    # Try smaller grid size if full resolution isn't critical
-    grid_size = 32  # Reduce from 64 to 32 for faster processing
+    # Initialize model with smaller input shape if needed
+    # Reduce model size by using smaller grid size
+    grid_size = 32  # Smaller grid size
+    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
     
-    # Create datasets with optimizations
-    print("Creating datasets...")
-    train_dataset = CalorimeterDataset(
-        TRAIN_PATH, 
-        normalization='cluster',
-        grid_size=grid_size,
-        cache_size=10000,  # Much larger cache
-        preload_events=1000  # Preload common events
-    )
+    # Move model to device BEFORE loading any data
+    try:
+        model = model.to(device)
+    except RuntimeError as e:
+        print(f"Error moving model to GPU: {e}")
+        print("Trying with CPU instead...")
+        device = "cpu"
+        model = model.to(device)
     
-    val_dataset = CalorimeterDataset(
-        VAL_PATH, 
-        normalization='cluster',
-        grid_size=grid_size,
-        cache_size=5000,
-        preload_events=500
-    )
-    test_dataset = CalorimeterDataset(
-        TEST_PATH, 
-        normalization='cluster',
-        grid_size=grid_size,
-        cache_size=5000,
-        preload_events=500
-    )
-    # Balance batch size with available memory
-    # Start with smaller batches and increase if stable
-    batch_size = 16
+    print(model)
     
-    # Create data loaders with optimized settings
+    # Only create the training dataset first
+    print("Loading training dataset...")
+    MEM_CHUNK = 200
+    train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
+    
+    # Create training data loader with reduced batch size if needed
+    batch_size = 16  # Start with smaller batch size
     train_loader = DataLoader(
         train_dataset, 
         batch_size=batch_size, 
-        shuffle=True, 
-        num_workers=2,  # Optimize based on CPU cores
-        pin_memory=True,  # Faster data transfer to GPU
-        persistent_workers=True  # Keep workers alive between batches
+        shuffle=False, 
+        num_workers=1,  # Reduce workers
+        pin_memory=(device == "cuda"),
+        persistent_workers=False  # Disable for now
     )
     
+    # Create validation dataset only when needed
+    print("Loading validation dataset...")
+    val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
     val_loader = DataLoader(
         val_dataset, 
         batch_size=batch_size, 
-        num_workers=2,
-        pin_memory=True,
-        persistent_workers=True
+        num_workers=1,
+        pin_memory=(device == "cuda"),
+        persistent_workers=False
     )
-    test_loader = DataLoader(
-        test_dataset, 
-        batch_size=batch_size, 
-        num_workers=2,
-        pin_memory=True,
-        persistent_workers=True
-    )
-    
-    # Initialize model with the proper input shape
-    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
-    print(model)
-    print(model)
     
     # Train model
     print("Starting training...")
@@ -733,8 +722,19 @@ def main():
         model,
         train_loader,
         val_loader,
-        n_epochs=20,  # Adjust as needed
+        n_epochs=20,
         device=device
+    )
+    
+    # Only load test dataset after training
+    print("Loading test dataset...")
+    test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
+    test_loader = DataLoader(
+        test_dataset, 
+        batch_size=batch_size, 
+        num_workers=1,
+        pin_memory=(device == "cuda"),
+        persistent_workers=False
     )
     
     # Plot final training curves
