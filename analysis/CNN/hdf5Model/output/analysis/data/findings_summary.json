@@ -1,0 +1,130 @@
+{
+  "sparsity": {
+    "average": 0.9876407877604166,
+    "by_layer": {
+      "layer_1": 0.9860595703125,
+      "layer_2": 0.9531943359375,
+      "layer_3": 0.990646484375,
+      "layer_4": 0.996060546875,
+      "layer_5": 0.99988671875,
+      "layer_6": 0.9999970703125
+    }
+  },
+  "layer_correlations": {
+    "strong_correlations": [
+      {
+        "layer1": 1,
+        "layer2": 2,
+        "correlation": -0.9503177875339924
+      },
+      {
+        "layer1": 1,
+        "layer2": 3,
+        "correlation": -0.577846605947705
+      },
+      {
+        "layer1": 2,
+        "layer2": 3,
+        "correlation": 0.4714361636709508
+      },
+      {
+        "layer1": 3,
+        "layer2": 4,
+        "correlation": 0.4016333829009667
+      },
+      {
+        "layer1": 4,
+        "layer2": 5,
+        "correlation": 0.6140728274128826
+      },
+      {
+        "layer1": 5,
+        "layer2": 6,
+        "correlation": 0.8163396432939141
+      }
+    ]
+  },
+  "spatial_distribution": {
+    "x_spread": 54.03504755512146,
+    "y_spread": 65.5114880854011,
+    "by_layer": {
+      "layer_1": {
+        "x_spread": 16.2007322465,
+        "y_spread": 72.20960066100001
+      },
+      "layer_2": {
+        "x_spread": 33.420387422,
+        "y_spread": 32.625037615000004
+      },
+      "layer_3": {
+        "x_spread": 71.39452032191707,
+        "y_spread": 66.96302945764528
+      },
+      "layer_4": {
+        "x_spread": 95.71600215955162,
+        "y_spread": 91.20306301090122
+      },
+      "layer_5": {
+        "x_spread": 90.5750866681315,
+        "y_spread": 64.99871486568196
+      },
+      "layer_6": {
+        "x_spread": 280.6173,
+        "y_spread": 130.81723
+      }
+    }
+  },
+  "feature_importance": {
+    "top_features": [
+      {
+        "Feature": "daughter_dR",
+        "Importance": 0.4497262299385373
+      },
+      {
+        "Feature": "particle_mass",
+        "Importance": 0.423840823956006
+      },
+      {
+        "Feature": "f_side",
+        "Importance": 0.0299751995276016
+      },
+      {
+        "Feature": "w_stot",
+        "Importance": 0.0174564850774385
+      },
+      {
+        "Feature": "max_e_cell_x",
+        "Importance": 0.0093533680420559
+      }
+    ]
+  },
+  "class_distribution": [
+    {
+      "Class": "Class 0",
+      "Count": 502,
+      "Percentage": 50.2
+    },
+    {
+      "Class": "Class 1",
+      "Count": 498,
+      "Percentage": 49.8
+    }
+  ],
+  "recommendations": [
+    {
+      "aspect": "layer_correlations",
+      "finding": "Strong correlations between layers 1, 2, 3, 4, 5, 6",
+      "recommendation": "Consider adding cross-layer connections or 3D convolutions to capture these relationships"
+    },
+    {
+      "aspect": "spatial_distribution",
+      "finding": "Significant variation in spatial spread across layers",
+      "recommendation": "Consider using different kernel sizes for different layers or multi-scale approaches"
+    },
+    {
+      "aspect": "feature_importance",
+      "finding": "Top features: daughter_dR, particle_mass, f_side",
+      "recommendation": "Consider adding these features as additional inputs to the final classification layers"
+    }
+  ]
+}

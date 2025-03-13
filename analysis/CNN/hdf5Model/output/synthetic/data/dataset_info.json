@@ -1,0 +1,17 @@
+{
+    "train": {
+        "path": "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TRAIN.h5",
+        "n_events": 799877,
+        "size_mb": 4341.986644744873
+    },
+    "validation": {
+        "path": "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5",
+        "n_events": 99985,
+        "size_mb": 542.7529563903809
+    },
+    "test": {
+        "path": "/data/azamer/ALP_HDF5/single_photon_alp_gnn_VAL.h5",
+        "n_events": 99985,
+        "size_mb": 542.7529563903809
+    }
+}

@@ -273,7 +273,7 @@ class CalorimeterCNN(nn.Module):
         
         # Second convolutional layer
         self.conv2 = nn.Sequential(
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.Conv2d(32, 64, kernel_size=5, padding=2),
             nn.BatchNorm2d(64),
             nn.ReLU(),
             nn.MaxPool2d(2),
@@ -282,7 +282,7 @@ class CalorimeterCNN(nn.Module):
         
         # Third convolutional layer
         self.conv3 = nn.Sequential(
-            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.Conv2d(64, 128, kernel_size=7, padding=3),
             nn.BatchNorm2d(128),
             nn.ReLU(),
             nn.MaxPool2d(2),
@@ -404,7 +404,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
             compute_time += batch_end - compute_start
             
             # More accurate remaining time estimate - KEEP SAME TIMING CODE
-            if batch_idx > 0 and batch_idx % 10 == 0:
+            if batch_idx > 0 and batch_idx % 500 == 0:
                 elapsed = time.time() - epoch_start
                 batches_done = batch_idx + 1
                 sec_per_batch = elapsed / batches_done
@@ -695,7 +695,7 @@ def main():
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
     
     # Create training data loader with reduced batch size if needed
-    batch_size = 16  # Start with smaller batch size
+    batch_size = 32  # Start with smaller batch size
     train_loader = DataLoader(
         train_dataset, 
         batch_size=batch_size, 
