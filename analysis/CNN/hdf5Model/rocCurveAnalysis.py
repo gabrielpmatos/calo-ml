@@ -14,28 +14,6 @@ TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
 MODEL_PATH = "./output/final_model.pth"
 
 
-# Mass ranges will be determined dynamically based on the data
-def determine_mass_ranges(masses, n_bins=10):
-    """
-    Dynamically determine appropriate mass ranges based on the data
-    """
-    min_mass = masses.min()
-    max_mass = masses.max()
-
-    print(f"Data mass range: {min_mass:.4f} to {max_mass:.4f} GeV")
-
-    # Create bins that cover the data range
-    mass_ranges = []
-    bin_width = (max_mass - min_mass) / n_bins
-
-    for i in range(n_bins):
-        bin_min = min_mass + i * bin_width
-        bin_max = min_mass + (i + 1) * bin_width
-        mass_ranges.append((bin_min, bin_max))
-
-    return mass_ranges
-
-
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
@@ -52,7 +30,6 @@ def load_model(model_path, device):
 
 def get_raw_h5_path(metadata_path):
     """Get the original HDF5 file path"""
-    # This is a simplification - you may need to adjust this based on your file structure
     raw_h5_path = "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5"
     return raw_h5_path
 
@@ -115,74 +92,68 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     return all_preds, all_labels, masses
 
 
-def plot_roc_by_mass_range(predictions, labels, masses, mass_ranges, save_path="output/mass_range_roc_curves.png"):
+def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_point_roc_curves.png"):
     """
-    Plot ROC curves for different mass ranges
+    Plot ROC curves for different discrete mass points
     """
     plt.figure(figsize=(12, 9))
 
-    # Create color map
-    blues = cm.Blues(np.linspace(0.3, 1.0, len(mass_ranges)))
+    # Get unique mass values
+    unique_masses = np.unique(masses)
+    print(f"Found {len(unique_masses)} unique mass values: {unique_masses}")
 
-    # Keep track of valid ranges and their AUC values for summary
-    valid_ranges = []
-    auc_values = []
-    has_valid_curves = False
+    # Create a colormap for ALPs masses (non-zero masses)
+    alp_masses = unique_masses[unique_masses > 0]
+    colors = cm.Blues(np.linspace(0.3, 1.0, len(alp_masses)))
 
     # Plot overall ROC curve first
     try:
         fpr_all, tpr_all, _ = roc_curve(labels, predictions)
         roc_auc_all = auc(fpr_all, tpr_all)
-        plt.plot(fpr_all, tpr_all, color="black", lw=3, label=f"All masses, AUC = {roc_auc_all:.2f}")
-        has_valid_curves = True
+        plt.plot(fpr_all, tpr_all, color="black", lw=3, label=f"All data, AUC = {roc_auc_all:.2f}")
         print(f"Overall AUC = {roc_auc_all:.2f} with {len(labels)} samples")
     except ValueError as e:
         print(f"Error calculating overall ROC: {e}")
 
-    # Calculate ROC curve for each mass range
-    for i, (mass_min, mass_max) in enumerate(mass_ranges):
-        # Filter data by mass range
-        mask = (masses >= mass_min) & (masses < mass_max)
-        count = np.sum(mask)
+    # Keep track of valid AUC values for comparison
+    mass_auc_values = []
 
-        if count < 10:  # Skip if not enough samples
-            print(f"Not enough samples in range {mass_min:.4f}-{mass_max:.4f} GeV (only {count})")
-            continue
+    # Calculate ROC curve for discrete non-zero mass points (ALPs)
+    color_idx = 0
+    for mass in alp_masses:
+        # Filter data for this specific mass value
+        mask = masses == mass
+        count_signal = np.sum(mask)
 
-        # Get predictions and labels for this mass range
-        range_preds = predictions[mask]
-        range_labels = labels[mask]
+        # Need an equal number of background samples for a fair comparison
+        bg_mask = labels == 0
+        count_bg = np.sum(bg_mask)
 
-        # Count unique labels to ensure we have both classes
-        unique_labels = np.unique(range_labels)
-        if len(unique_labels) < 2:
-            print(f"Warning: Mass range {mass_min:.4f}-{mass_max:.4f} GeV only has label {unique_labels[0]}")
-            continue
+        # Use all background samples
+        if count_bg > 0:
+            combined_mask = mask | bg_mask
+            mass_preds = predictions[combined_mask]
+            mass_labels = labels[combined_mask]
 
-        try:
-            # Calculate ROC curve and AUC
-            fpr, tpr, _ = roc_curve(range_labels, range_preds)
-            roc_auc = auc(fpr, tpr)
+            try:
+                # Calculate ROC curve and AUC
+                fpr, tpr, _ = roc_curve(mass_labels, mass_preds)
+                roc_auc = auc(fpr, tpr)
 
-            # Store for summary
-            valid_ranges.append((mass_min, mass_max))
-            auc_values.append(roc_auc)
-            has_valid_curves = True
+                # Store for summary
+                mass_auc_values.append((mass, roc_auc, count_signal))
 
-            # Plot ROC curve with color gradient based on mass
-            plt.plot(
-                fpr, tpr, color=blues[i], lw=2, label=f"m_a = {mass_min:.4f}-{mass_max:.4f} GeV, AUC = {roc_auc:.2f}"
-            )
-            print(f"Mass range {mass_min:.4f}-{mass_max:.4f} GeV: AUC = {roc_auc:.2f} with {count} samples")
+                # Plot ROC curve with color based on mass
+                plt.plot(fpr, tpr, color=colors[color_idx], lw=2, label=f"m_a = {mass:.2f} GeV, AUC = {roc_auc:.2f}")
+                print(
+                    f"Mass {mass:.2f} GeV: AUC = {roc_auc:.2f} with {count_signal} ALPs samples vs {count_bg} background samples"
+                )
+                color_idx += 1
 
-        except ValueError as e:
-            print(f"Error calculating ROC for mass range {mass_min:.4f}-{mass_max:.4f} GeV: {e}")
-            continue
-
-    # If no valid curves, use an alternative approach
-    if not has_valid_curves:
-        print("No valid ROC curves could be generated. Trying an alternative approach...")
-        return plot_alternative_analysis(predictions, labels, masses, save_path)
+            except ValueError as e:
+                print(f"Error calculating ROC for mass {mass:.2f} GeV: {e}")
+        else:
+            print(f"No background samples available for comparison with mass {mass:.2f} GeV")
 
     # Add diagonal reference line
     plt.plot([0, 1], [0, 1], "r--", lw=2)
@@ -192,7 +163,7 @@ def plot_roc_by_mass_range(predictions, labels, masses, mass_ranges, save_path="
     plt.ylim([0.0, 1.05])
     plt.xlabel("False Positive Rate", fontsize=14)
     plt.ylabel("True Positive Rate", fontsize=14)
-    plt.title("Receiver Operating Characteristic (ROC) Curve by Mass Range", fontsize=16)
+    plt.title("ROC Curves by ALP Mass", fontsize=16)
     plt.legend(loc="lower right", fontsize=12)
     plt.grid(True)
 
@@ -201,116 +172,98 @@ def plot_roc_by_mass_range(predictions, labels, masses, mass_ranges, save_path="
     plt.savefig(save_path, dpi=300)
     print(f"ROC curves saved to {save_path}")
 
-    # Print summary
-    if valid_ranges:
-        print("\nROC AUC Summary:")
-        for i, ((mass_min, mass_max), roc_auc) in enumerate(zip(valid_ranges, auc_values)):
-            print(f"Mass range {mass_min:.4f}-{mass_max:.4f} GeV: AUC = {roc_auc:.2f}")
+    # Plot AUC vs Mass
+    if mass_auc_values:
+        plt.figure(figsize=(10, 6))
+        masses_plot = [m for m, _, _ in mass_auc_values]
+        aucs_plot = [a for _, a, _ in mass_auc_values]
+        counts_plot = [c for _, _, c in mass_auc_values]
+
+        # Scatter plot with point size based on count
+        plt.scatter(
+            masses_plot,
+            aucs_plot,
+            s=[min(c / 100, 300) for c in counts_plot],  # Scale point size
+            alpha=0.7,
+            c=masses_plot,
+            cmap="Blues",
+        )
+
+        # Add best-fit line
+        if len(masses_plot) > 1:
+            try:
+                from scipy.stats import linregress
+
+                slope, intercept, r_value, _, _ = linregress(masses_plot, aucs_plot)
+                fit_line = np.array(masses_plot) * slope + intercept
+                plt.plot(masses_plot, fit_line, "r--", label=f"Trend line (R² = {r_value**2:.3f})")
+                plt.legend()
+            except Exception as e:
+                print(f"Error fitting trend line: {e}")
+                pass
+
+        plt.xlabel("ALP Mass (GeV)", fontsize=14)
+        plt.ylabel("ROC AUC Score", fontsize=14)
+        plt.title("Model Performance vs. ALP Mass", fontsize=16)
+        plt.grid(True, alpha=0.3)
+        auc_trend_path = "output/auc_vs_mass.png"
+        plt.savefig(auc_trend_path, dpi=300)
+        print(f"AUC vs. Mass plot saved to {auc_trend_path}")
 
     return save_path
 
 
-def plot_alternative_analysis(predictions, labels, masses, save_path="output/alternative_analysis.png"):
+def plot_score_distributions_by_mass(predictions, labels, masses, save_path="output/score_distributions_by_mass.png"):
     """
-    Alternative visualization when ROC curves cannot be generated
+    Plot CNN score distributions for different mass points
     """
-    plt.figure(figsize=(15, 10))
+    # Get unique mass values
+    unique_masses = np.unique(masses)
+    alp_masses = unique_masses[unique_masses > 0]
 
-    # Use a scatter plot with mass vs prediction score
-    plt.subplot(2, 2, 1)
-    for label_value in np.unique(labels):
-        mask = labels == label_value
-        plt.scatter(masses[mask], predictions[mask], alpha=0.5, label=f"Class {int(label_value)}")
-    plt.xlabel("Particle Mass (GeV)")
-    plt.ylabel("CNN Score")
-    plt.title("CNN Score vs Particle Mass")
-    plt.legend()
-    plt.grid(True, alpha=0.3)
+    # Create a colormap for masses
+    colors = cm.Blues(np.linspace(0.3, 1.0, len(alp_masses)))
 
-    # Distribution of masses
-    plt.subplot(2, 2, 2)
-    for label_value in np.unique(labels):
-        mask = labels == label_value
-        plt.hist(masses[mask], bins=20, alpha=0.5, label=f"Class {int(label_value)}")
-    plt.xlabel("Particle Mass (GeV)")
-    plt.ylabel("Count")
-    plt.title("Mass Distribution by Class")
-    plt.legend()
-    plt.grid(True, alpha=0.3)
+    # Create figure
+    plt.figure(figsize=(12, 8))
 
-    # Distribution of scores
-    plt.subplot(2, 2, 3)
-    for label_value in np.unique(labels):
-        mask = labels == label_value
-        plt.hist(predictions[mask], bins=20, alpha=0.5, label=f"Class {int(label_value)}")
-    plt.xlabel("CNN Score")
-    plt.ylabel("Count")
-    plt.title("Score Distribution by Class")
-    plt.legend()
-    plt.grid(True, alpha=0.3)
+    # Plot background distribution first
+    bg_mask = labels == 0
+    if np.sum(bg_mask) > 0:
+        bg_scores = predictions[bg_mask]
+        plt.hist(
+            bg_scores,
+            bins=50,
+            alpha=0.7,
+            density=True,
+            label=f"γ (Background, m=0.0 GeV, N={np.sum(bg_mask)})",
+            color="orange",
+        )
 
-    # 2D histogram
-    plt.subplot(2, 2, 4)
-    plt.hist2d(masses, predictions, bins=20, cmap="Blues")
-    plt.colorbar(label="Count")
-    plt.xlabel("Particle Mass (GeV)")
-    plt.ylabel("CNN Score")
-    plt.title("2D Histogram of Mass vs Score")
-    plt.grid(False)
-
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=300)
-    print(f"Alternative analysis saved to {save_path}")
-
-    return save_path
-
-
-def plot_score_distributions(predictions, labels, masses, save_path="output/score_distributions.png"):
-    """
-    Plot CNN score distributions for signal (ALPs) vs background (gammas)
-    """
-    plt.figure(figsize=(10, 7))
-
-    # Check what classes we have
-    unique_labels = np.unique(labels)
-    classes = []
-
-    # Define label names
-    label_names = {0: "$\gamma$ (Background)", 1: "ALPs (Signal)"}
-
-    # Define colors for consistency
-    label_colors = {0: "orange", 1: "blue"}
-
-    # Plot histograms for each class
-    for label in unique_labels:
-        label_int = int(label)
-        mask = labels == label
-        scores = predictions[mask]
-        # Get appropriate label name and color
-        label_name = label_names.get(label_int, f"Class {label_int}")
-        color = label_colors.get(label_int, None)
-
-        plt.hist(scores, bins=50, alpha=0.5, density=True, label=f"{label_name} (N={sum(mask)})", color=color)
-
-        classes.append(label_int)
+    # Plot signal distributions for each mass point
+    for i, mass in enumerate(alp_masses):
+        mask = masses == mass
+        if np.sum(mask) > 0:
+            scores = predictions[mask]
+            plt.hist(
+                scores,
+                bins=50,
+                alpha=0.5,
+                density=True,
+                label=f"ALPs (m={mass:.2f} GeV, N={np.sum(mask)})",
+                color=colors[i],
+            )
 
     plt.xlabel("CNN Score", fontsize=14)
-    plt.ylabel("Frequency", fontsize=14)
-
-    # Adjust title based on what classes we have
-    if set(classes) == {0, 1}:
-        title = "Distribution of CNN Scores for ALPs vs γ"
-    else:
-        title = "Distribution of CNN Scores by Class"
-
-    plt.title(title, fontsize=16)
+    plt.ylabel("Normalized Frequency", fontsize=14)
+    plt.title("CNN Score Distributions by Mass", fontsize=16)
     plt.legend(fontsize=12)
     plt.grid(True, alpha=0.3)
 
     # Save figure
     plt.tight_layout()
     plt.savefig(save_path, dpi=300)
-    print(f"Score distributions saved to {save_path}")
+    print(f"Score distributions by mass saved to {save_path}")
 
     return save_path
 
@@ -359,105 +312,23 @@ def main():
     print(f"  - Mass range: {masses.min():.4f} to {masses.max():.4f} GeV")
 
     # Examine class distribution
-    print(f"  - Class distribution: {np.bincount(labels.astype(int))}")
+    class_counts = np.bincount(labels.astype(int))
+    print(f"  - Class distribution: {class_counts}")
+    print(f"    Class 0 (background): {class_counts[0]} samples ({class_counts[0]/len(labels)*100:.1f}%)")
+    if len(class_counts) > 1:
+        print(f"    Class 1 (signal): {class_counts[1]} samples ({class_counts[1]/len(labels)*100:.1f}%)")
 
-    # Determine mass ranges dynamically based on the data
-    mass_ranges = determine_mass_ranges(masses, n_bins=10)
-    print("\nDynamically determined mass ranges:")
-    for i, (mass_min, mass_max) in enumerate(mass_ranges):
-        mask = (masses >= mass_min) & (masses < mass_max)
-        count = np.sum(mask)
-        # Count labels in this range
-        if count > 0:
-            labels_in_range = labels[mask]
-            label_counts = np.bincount(labels_in_range.astype(int))
-            label_info = f", Labels: {label_counts}"
-        else:
-            label_info = ""
-        print(f"  - Range {i+1}: {mass_min:.4f}-{mass_max:.4f} GeV: {count} samples{label_info}")
+    # Plot ROC curves by discrete mass points
+    print("\nPlotting ROC curves by discrete mass points...")
+    roc_path = plot_roc_by_mass_point(predictions, labels, masses)
 
-    # Check if we need to adjust our analysis approach
-    unique_masses = np.unique(masses)
-    if len(unique_masses) <= 2:
-        print("\nWARNING: Very limited mass values detected. Adjusting analysis approach...")
-        # Alternative approach: bin by prediction score instead of mass
-        print("Using score-based binning instead of mass-based binning")
-        return analyze_by_prediction_score(predictions, labels, masses)
-
-    # Plot ROC curves by mass range
-    print("\nPlotting ROC curves by mass range...")
-    roc_path = plot_roc_by_mass_range(predictions, labels, masses, mass_ranges)
-
-    # Plot score distributions
-    print("Plotting score distributions...")
-    dist_path = plot_score_distributions(predictions, labels, masses)
+    # Plot score distributions by mass
+    print("Plotting score distributions by mass...")
+    dist_path = plot_score_distributions_by_mass(predictions, labels, masses)
 
     print("Analysis complete!")
     print(f"ROC curves saved to: {roc_path}")
     print(f"Score distributions saved to: {dist_path}")
-
-
-def analyze_by_prediction_score(predictions, labels, masses):
-    """
-    Alternative analysis when mass information isn't useful - bin by prediction score instead
-    """
-    print("\nAnalyzing by prediction score instead of mass...")
-
-    # Plot distributions
-    plt.figure(figsize=(12, 8))
-
-    # Check what classes we have
-    unique_labels = np.unique(labels)
-    colors = ["blue", "orange", "green", "red"]
-
-    # Plot histograms for each class
-    for i, label in enumerate(unique_labels):
-        mask = labels == label
-        class_preds = predictions[mask]
-
-        plt.hist(
-            class_preds, bins=20, alpha=0.5, label=f"Class {int(label)} (N={sum(mask)})", color=colors[i % len(colors)]
-        )
-
-    plt.xlabel("CNN Score", fontsize=14)
-    plt.ylabel("Count", fontsize=14)
-    plt.title("Distribution of CNN Scores by Class", fontsize=16)
-    plt.legend()
-    plt.grid(True, alpha=0.3)
-
-    # Save the plot
-    score_dist_path = "output/score_distribution_by_class.png"
-    plt.savefig(score_dist_path, dpi=300)
-
-    # Calculate ROC curve
-    try:
-        fpr, tpr, _ = roc_curve(labels, predictions)
-        roc_auc = auc(fpr, tpr)
-
-        plt.figure(figsize=(10, 8))
-        plt.plot(fpr, tpr, color="darkorange", lw=2, label=f"ROC curve (AUC = {roc_auc:.3f})")
-        plt.plot([0, 1], [0, 1], "r--", lw=2)
-        plt.xlim([0.0, 1.05])
-        plt.ylim([0.0, 1.05])
-        plt.xlabel("False Positive Rate", fontsize=14)
-        plt.ylabel("True Positive Rate", fontsize=14)
-        plt.title("Receiver Operating Characteristic", fontsize=16)
-        plt.legend(loc="lower right", fontsize=12)
-        plt.grid(True)
-
-        # Save ROC curve
-        roc_path = "output/overall_roc_curve.png"
-        plt.savefig(roc_path, dpi=300)
-
-        print(f"Overall ROC AUC: {roc_auc:.3f}")
-        print(f"Score distribution saved to: {score_dist_path}")
-        print(f"ROC curve saved to: {roc_path}")
-
-        return roc_path, score_dist_path
-
-    except Exception as e:
-        print(f"Error calculating ROC curve: {e}")
-        return score_dist_path, None
 
 
 if __name__ == "__main__":
