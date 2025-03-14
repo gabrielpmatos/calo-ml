@@ -233,7 +233,6 @@ def plot_score_distributions(predictions, labels, masses, save_path="output/scor
 
     plt.xlabel("CNN Score", fontsize=14)
     plt.ylabel("Frequency", fontsize=14)
-    plt.yscale("log")
 
     # Adjust title based on what classes we have
     if set(classes) == {0, 1}:
@@ -297,7 +296,6 @@ def plot_score_distributions_by_mass(predictions, labels, masses, save_path="out
     plt.xlabel("CNN Score", fontsize=14)
     plt.ylabel("Normalized Frequency", fontsize=14)
     plt.title("CNN Score Distributions by Mass", fontsize=16)
-    plt.yscale("log")
     # log scale lauren
     plt.legend(fontsize=12)
     plt.grid(True, alpha=0.3)
