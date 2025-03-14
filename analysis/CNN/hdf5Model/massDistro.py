@@ -18,21 +18,31 @@ def analyze_mass_distribution(h5_path):
     print(f"Analyzing mass distribution in {h5_path}...")
 
     with h5py.File(h5_path, "r") as h5_file:
-        # Check if the required fields exist
+        # Check if the required groups exist
         if "jets" not in h5_file:
             print("ERROR: 'jets' group not found in the file!")
             return
 
         jets = h5_file["jets"]
-        if "particle_mass" not in jets:
-            print("ERROR: 'particle_mass' dataset not found in 'jets' group!")
+
+        # Print the dataset information to help debug
+        print("\nJets dataset info:")
+        print(f"Shape: {jets.shape}")
+        print(f"Data type: {jets.dtype}")
+
+        # Based on file_structure.json, the fields should be accessible via column names
+        fields = jets.dtype.names
+        print(f"Available fields: {fields}")
+
+        if "particle_mass" not in fields:
+            print("ERROR: 'particle_mass' field not found in 'jets' dataset!")
             return
 
         # Get mass values
         masses = jets["particle_mass"][:]
 
         # Get truth labels if available
-        if "truth_label" in jets:
+        if "truth_label" in fields:
             labels = jets["truth_label"][:]
             has_labels = True
         else:
@@ -46,26 +56,43 @@ def analyze_mass_distribution(h5_path):
         # Identify unique mass values
         unique_masses = np.unique(masses)
         print(f"Number of unique mass values: {len(unique_masses)}")
-        print(f"Unique mass values: {unique_masses}")
 
-        # Count occurrences of each unique mass
-        for mass in unique_masses:
-            count = np.sum(masses == mass)
-            percentage = (count / len(masses)) * 100
-            print(f"  Mass {mass:.6f} GeV: {count} samples ({percentage:.2f}%)")
+        # If there are too many unique values, just show a summary
+        if len(unique_masses) > 20:
+            print(f"Too many unique values to display individually ({len(unique_masses)} values)")
+            # Show the top 10 most common values
+            unique, counts = np.unique(masses, return_counts=True)
+            sorted_indices = np.argsort(counts)[::-1]  # Sort by count in descending order
 
-            # If we have labels, check class distribution for this mass
-            if has_labels:
-                mask = masses == mass
-                mass_labels = labels[mask]
-                label_counts = np.bincount(mass_labels.astype(int))
+            print("Top 10 most common mass values:")
+            for i in range(min(10, len(unique))):
+                idx = sorted_indices[i]
+                mass_val = unique[idx]
+                count = counts[idx]
+                percentage = (count / len(masses)) * 100
+                print(f"  Mass {mass_val:.6f} GeV: {count} samples ({percentage:.2f}%)")
+        else:
+            # Print all unique values if there aren't too many
+            print(f"Unique mass values: {unique_masses}")
 
-                label_info = []
-                for label, count in enumerate(label_counts):
-                    if count > 0:
-                        label_info.append(f"Class {label}: {count}")
+            # Count occurrences of each unique mass
+            for mass in unique_masses:
+                count = np.sum(masses == mass)
+                percentage = (count / len(masses)) * 100
+                print(f"  Mass {mass:.6f} GeV: {count} samples ({percentage:.2f}%)")
 
-                print(f"    Class distribution: {', '.join(label_info)}")
+                # If we have labels, check class distribution for this mass
+                if has_labels:
+                    mask = masses == mass
+                    mass_labels = labels[mask]
+                    label_counts = np.bincount(mass_labels.astype(int))
+
+                    label_info = []
+                    for label, count in enumerate(label_counts):
+                        if count > 0:
+                            label_info.append(f"Class {label}: {count}")
+
+                    print(f"    Class distribution: {', '.join(label_info)}")
 
         # Plot histogram of masses
         plt.figure(figsize=(12, 8))
@@ -107,26 +134,31 @@ def analyze_mass_distribution(h5_path):
         print("Mass distribution plot saved to mass_distribution.png")
 
         # Check for other fields in jets that might contain relevant information
-        print("\nOther fields in 'jets' group:")
-        for key in jets.keys():
-            if key != "particle_mass" and key != "truth_label":
+        print("\nOther potentially relevant fields in 'jets' dataset:")
+        for field in fields:
+            if field != "particle_mass" and field != "truth_label":
                 try:
-                    data = jets[key][:]
-                    print(f"  {key}: Shape {data.shape}, Type {data.dtype}")
+                    data = jets[field][:]
+                    print(f"  {field}: Type {data.dtype}")
 
                     # If field has numeric data, show min/max
                     if np.issubdtype(data.dtype, np.number):
                         print(f"    Range: {data.min()} to {data.max()}")
 
                         # If field might be a potential mass indicator
-                        if "mass" in key or "energy" in key or "e" == key:
+                        if (
+                            "mass" in field.lower()
+                            or "energy" in field.lower()
+                            or field.lower() == "e"
+                            or field.lower().endswith("e")
+                        ):
                             unique_vals = np.unique(data)
                             if len(unique_vals) < 20:
                                 print(f"    Unique values: {unique_vals}")
                             else:
                                 print(f"    Unique values: {len(unique_vals)} values (too many to display)")
                 except Exception as e:
-                    print(f"  {key}: Error reading - {e}")
+                    print(f"  {field}: Error reading - {e}")
 
         print("\nAnalysis complete!")
 
