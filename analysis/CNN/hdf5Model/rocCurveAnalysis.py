@@ -110,7 +110,7 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
     try:
         fpr_all, tpr_all, _ = roc_curve(labels, predictions)
         roc_auc_all = auc(fpr_all, tpr_all)
-        plt.plot(fpr_all, tpr_all, color="black", lw=3, label=f"All data, AUC = {roc_auc_all:.2f}")
+        plt.plot(fpr_all, tpr_all, color="black", lw=6, linestyle="dashdot", label=f"All data, AUC = {roc_auc_all:.2f}")
         print(f"Overall AUC = {roc_auc_all:.2f} with {len(labels)} samples")
     except ValueError as e:
         print(f"Error calculating overall ROC: {e}")
