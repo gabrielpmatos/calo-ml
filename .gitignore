@@ -14,3 +14,4 @@ analysis/.DS_Store
 *.pth
 *.pyc
 ./cache
+./conda
