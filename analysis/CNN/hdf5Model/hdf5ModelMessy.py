@@ -13,6 +13,7 @@ import time
 import gc  # For garbage collection
 import pickle
 import os.path
+from torch.cuda.amp import autocast, GradScaler
 
 # Define paths
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
@@ -416,6 +417,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     patience = 5
     patience_counter = 0
     best_model = None
+    scaler = GradScaler()
 
     # Add this try-except block to wrap the entire training loop
     try:
@@ -444,10 +446,13 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
                 targets = targets.to(device).float().view(-1, 1)
 
                 optimizer.zero_grad()
-                outputs = model(data)
-                loss = criterion(outputs, targets)
-                loss.backward()
-                optimizer.step()
+                with autocast():
+                    outputs = model(data)
+                    loss = criterion(outputs, targets)
+
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
 
                 train_loss += loss.item()
                 train_correct += ((outputs > 0.5).float() == targets).sum().item()
@@ -775,7 +780,7 @@ def main():
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
 
     # Create training data loader with reduced batch size if needed
-    batch_size = 16  # Start with smaller batch size
+    batch_size = 32  # Start with smaller batch size
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
