@@ -9,7 +9,7 @@ import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from hdf5ModelMessy import CalorimeterCNN
 
-# Define paths
+# paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
 MODEL_PATH = "./output/final_model.pth"
 
@@ -124,34 +124,27 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
         # Filter data for this specific mass value
         mask = masses == mass
         count_signal = np.sum(mask)
-
         # Need an equal number of background samples for a fair comparison
         bg_mask = labels == 0
         count_bg = np.sum(bg_mask)
-
         # Use all background samples
         if count_bg > 0:
             combined_mask = mask | bg_mask
             mass_preds = predictions[combined_mask]
             mass_labels = labels[combined_mask]
+            # Calculate ROC curve and AUC
+            fpr, tpr, _ = roc_curve(mass_labels, mass_preds)
+            roc_auc = auc(fpr, tpr)
 
-            try:
-                # Calculate ROC curve and AUC
-                fpr, tpr, _ = roc_curve(mass_labels, mass_preds)
-                roc_auc = auc(fpr, tpr)
+            # Store for summary
+            mass_auc_values.append((mass, roc_auc, count_signal))
 
-                # Store for summary
-                mass_auc_values.append((mass, roc_auc, count_signal))
-
-                # Plot ROC curve with color based on mass
-                plt.plot(fpr, tpr, color=colors[color_idx], lw=2, label=f"m_a = {mass:.2f} GeV, AUC = {roc_auc:.2f}")
-                print(
-                    f"Mass {mass:.2f} GeV: AUC = {roc_auc:.2f} with {count_signal} ALPs samples vs {count_bg} background samples"
-                )
-                color_idx += 1
-
-            except ValueError as e:
-                print(f"Error calculating ROC for mass {mass:.2f} GeV: {e}")
+            # Plot ROC curve with color based on mass
+            plt.plot(fpr, tpr, color=colors[color_idx], lw=2, label=f"m_a = {mass:.2f} GeV, AUC = {roc_auc:.2f}")
+            print(
+                f"Mass {mass:.2f} GeV: AUC = {roc_auc:.2f} with {count_signal} ALPs samples vs {count_bg} background samples"
+            )
+            color_idx += 1
         else:
             print(f"No background samples available for comparison with mass {mass:.2f} GeV")
 
@@ -191,16 +184,12 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
 
         # Add best-fit line
         if len(masses_plot) > 1:
-            try:
-                from scipy.stats import linregress
+            from scipy.stats import linregress
 
-                slope, intercept, r_value, _, _ = linregress(masses_plot, aucs_plot)
-                fit_line = np.array(masses_plot) * slope + intercept
-                plt.plot(masses_plot, fit_line, "r--", label=f"Trend line (R² = {r_value**2:.3f})")
-                plt.legend()
-            except Exception as e:
-                print(f"Error fitting trend line: {e}")
-                pass
+            slope, intercept, r_value, _, _ = linregress(masses_plot, aucs_plot)
+            fit_line = np.array(masses_plot) * slope + intercept
+            plt.plot(masses_plot, fit_line, "r--", label=f"Trend line (R² = {r_value**2:.3f})")
+            plt.legend()
 
         plt.xlabel("ALP Mass (GeV)", fontsize=14)
         plt.ylabel("ROC AUC Score", fontsize=14)
@@ -209,6 +198,57 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
         auc_trend_path = "output/auc_vs_mass.png"
         plt.savefig(auc_trend_path, dpi=300)
         print(f"AUC vs. Mass plot saved to {auc_trend_path}")
+
+    return save_path
+
+
+def plot_score_distributions(predictions, labels, masses, save_path="output/score_distributions.png"):
+    """
+    Plot CNN score distributions for signal (ALPs) vs background (gammas)
+    """
+    plt.figure(figsize=(10, 7))
+
+    # Check what classes we have
+    unique_labels = np.unique(labels)
+    classes = []
+
+    # Define label names
+    label_names = {0: "$\gamma$ (Background)", 1: "ALPs (Signal)"}
+
+    # Define colors for consistency
+    label_colors = {0: "orange", 1: "blue"}
+
+    # Plot histograms for each class
+    for label in unique_labels:
+        label_int = int(label)
+        mask = labels == label
+        scores = predictions[mask]
+        # Get appropriate label name and color
+        label_name = label_names.get(label_int, f"Class {label_int}")
+        color = label_colors.get(label_int, None)
+
+        plt.hist(scores, bins=50, alpha=0.5, density=True, label=f"{label_name} (N={sum(mask)})", color=color)
+
+        classes.append(label_int)
+
+    plt.xlabel("CNN Score", fontsize=14)
+    plt.ylabel("Frequency", fontsize=14)
+    plt.yscale("log")
+
+    # Adjust title based on what classes we have
+    if set(classes) == {0, 1}:
+        title = "Distribution of CNN Scores for ALPs vs γ"
+    else:
+        title = "Distribution of CNN Scores by Class"
+
+    plt.title(title, fontsize=16)
+    plt.legend(fontsize=12)
+    plt.grid(True, alpha=0.3)
+
+    # Save figure
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300)
+    print(f"Score distributions saved to {save_path}")
 
     return save_path
 
@@ -222,7 +262,7 @@ def plot_score_distributions_by_mass(predictions, labels, masses, save_path="out
     alp_masses = unique_masses[unique_masses > 0]
 
     # Create a colormap for masses
-    colors = cm.Blues(np.linspace(0.3, 1.0, len(alp_masses)))
+    colors = cm.plasma(np.linspace(0.3, 1.0, len(alp_masses)))
 
     # Create figure
     plt.figure(figsize=(12, 8))
@@ -257,6 +297,8 @@ def plot_score_distributions_by_mass(predictions, labels, masses, save_path="out
     plt.xlabel("CNN Score", fontsize=14)
     plt.ylabel("Normalized Frequency", fontsize=14)
     plt.title("CNN Score Distributions by Mass", fontsize=16)
+    plt.yscale("log")
+    # log scale lauren
     plt.legend(fontsize=12)
     plt.grid(True, alpha=0.3)
 
@@ -282,13 +324,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(
-        test_dataset,
-        batch_size=32,
-        num_workers=1,
-        pin_memory=(device == "cuda"),
-        drop_last=False,  # Make sure to keep the last batch even if smaller
-    )
+    test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
 
     # Get original HDF5 file path
     raw_h5_path = get_raw_h5_path(TEST_PATH)
@@ -325,6 +361,18 @@ def main():
     # Plot score distributions by mass
     print("Plotting score distributions by mass...")
     dist_path = plot_score_distributions_by_mass(predictions, labels, masses)
+    # Plot score distributions by mass
+    print("Plotting score distributions by mass...")
+    dist_path = plot_score_distributions_by_mass(predictions, labels, masses)
+
+    # Add this code to generate the regular score distribution
+    print("Plotting overall score distributions...")
+    overall_dist_path = plot_score_distributions(predictions, labels, masses)
+
+    print("Analysis complete!")
+    print(f"ROC curves saved to: {roc_path}")
+    print(f"Score distributions by mass saved to: {dist_path}")
+    print(f"Overall score distributions saved to: {overall_dist_path}")
 
     print("Analysis complete!")
     print(f"ROC curves saved to: {roc_path}")
