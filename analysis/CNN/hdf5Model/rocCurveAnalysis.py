@@ -7,7 +7,7 @@ from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from hdf5ModelMessy import CalorimeterCNN
+from analysis.CNN.hdf5Model.trainingMain import CalorimeterCNN
 
 # paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
@@ -107,13 +107,10 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
     colors = cm.Blues(np.linspace(0.3, 1.0, len(alp_masses)))
 
     # Plot overall ROC curve first
-    try:
-        fpr_all, tpr_all, _ = roc_curve(labels, predictions)
-        roc_auc_all = auc(fpr_all, tpr_all)
-        plt.plot(fpr_all, tpr_all, color="black", lw=6, linestyle="dashdot", label=f"All data, AUC = {roc_auc_all:.2f}")
-        print(f"Overall AUC = {roc_auc_all:.2f} with {len(labels)} samples")
-    except ValueError as e:
-        print(f"Error calculating overall ROC: {e}")
+    fpr_all, tpr_all, _ = roc_curve(labels, predictions)
+    roc_auc_all = auc(fpr_all, tpr_all)
+    plt.plot(fpr_all, tpr_all, color="black", lw=4, linestyle="dashdot", label=f"All data, AUC = {roc_auc_all:.2f}")
+    print(f"Overall AUC = {roc_auc_all:.2f} with {len(labels)} samples")
 
     # Keep track of valid AUC values for comparison
     mass_auc_values = []
