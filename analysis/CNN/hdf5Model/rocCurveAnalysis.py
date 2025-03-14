@@ -269,14 +269,14 @@ def plot_score_distributions(predictions, labels, masses, save_path="output/scor
     """
     Plot CNN score distributions for signal (ALPs) vs background (gammas)
     """
-    plt.figure(figsize=(12, 7))
+    plt.figure(figsize=(10, 7))
 
     # Check what classes we have
     unique_labels = np.unique(labels)
     classes = []
 
     # Define label names
-    label_names = {0: "γ (Background)", 1: "ALPs (Signal)"}
+    label_names = {0: "$\gamma$ (Background)", 1: "ALPs (Signal)"}
 
     # Define colors for consistency
     label_colors = {0: "orange", 1: "blue"}
@@ -286,7 +286,6 @@ def plot_score_distributions(predictions, labels, masses, save_path="output/scor
         label_int = int(label)
         mask = labels == label
         scores = predictions[mask]
-
         # Get appropriate label name and color
         label_name = label_names.get(label_int, f"Class {label_int}")
         color = label_colors.get(label_int, None)
@@ -296,7 +295,7 @@ def plot_score_distributions(predictions, labels, masses, save_path="output/scor
         classes.append(label_int)
 
     plt.xlabel("CNN Score", fontsize=14)
-    plt.ylabel("Normalized Frequency", fontsize=14)
+    plt.ylabel("Frequency", fontsize=14)
 
     # Adjust title based on what classes we have
     if set(classes) == {0, 1}:
