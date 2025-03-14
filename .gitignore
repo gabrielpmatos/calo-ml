@@ -11,7 +11,6 @@ analysis/.DS_Store
 .vscode/tasks.json
 .vscode/settings.json
 .DS_Store
-*.pth
 *.pyc
 ./cache
 ./conda
