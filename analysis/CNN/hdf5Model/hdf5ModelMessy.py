@@ -43,6 +43,7 @@ class CalorimeterDataset(Dataset):
         """
         self.file_path = file_path
         cache_file = f"{os.path.basename(file_path)}_coords_cache.pkl"
+
         self.normalization = normalization
         self.grid_size = grid_size
         self.batch_size = batch_size
@@ -354,7 +355,7 @@ class CalorimeterCNN(nn.Module):
             nn.ReLU(),
             nn.Dropout(0.3),
             nn.Linear(64, 1),
-            nn.Sigmoid(),
+            # nn.Sigmoid(),
         )
 
     def _process_streams(self, x):
@@ -406,7 +407,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     print(f"Using device: {device}")
 
     # model = model.to(device)
-    criterion = nn.BCELoss()
+    criterion = nn.BCEWithLogitsLoss()
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-5)
     scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
 
@@ -455,7 +456,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
                 scaler.update()
 
                 train_loss += loss.item()
-                train_correct += ((outputs > 0.5).float() == targets).sum().item()
+                train_correct += ((torch.sigmoid(outputs) > 0.5).float() == targets).sum().item()
                 train_total += targets.size(0)
 
                 # Track batch time
@@ -498,11 +499,11 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
 
                     outputs = model(data)
                     val_loss += criterion(outputs, targets).item()
-                    val_correct += ((outputs > 0.5).float() == targets).sum().item()
+                    val_correct += ((torch.sigmoid(outputs) > 0.5).float() == targets).sum().item()
                     val_total += targets.size(0)
 
                     # Store predictions and targets for ROC curve
-                    all_outputs.append(outputs.cpu().numpy())
+                    all_outputs.append(torch.sigmoid(outputs).cpu().numpy())
                     all_targets.append(targets.cpu().numpy())
 
                     # Free up memory
@@ -587,7 +588,8 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     # Calculate ROC curve using validation data
     all_outputs = np.vstack(all_outputs)
     all_targets = np.vstack(all_targets)
-    plot_roc_curve(all_outputs, all_targets, save_path="output/validation_roc_curve.png")
+    # plot_roc_curve(all_outputs, all_targets, save_path="output/validation_roc_curve.png")
+    plot_roc_curve(torch.sigmoid(all_outputs).cpu().numpy(), all_targets, save_path="output/validation_roc_curve.png")
 
     return model, history
 
@@ -683,11 +685,11 @@ def evaluate_model(model, test_loader, device="cuda"):
             outputs = model(data)
             test_loss += criterion(outputs, targets).item()
 
-            preds = (outputs > 0.5).float()
+            preds = (torch.sigmoid(outputs) > 0.5).float()
             correct += (preds == targets).sum().item()
             total += targets.size(0)
 
-            all_preds.append(outputs.cpu().numpy())
+            all_preds.append(torch.sigmoid(outputs).cpu().numpy())
             all_labels.append(targets.cpu().numpy())
 
             # Free up memory
@@ -705,7 +707,7 @@ def evaluate_model(model, test_loader, device="cuda"):
     roc_auc = auc(fpr, tpr)
 
     # Calculate confusion matrix
-    cm = confusion_matrix(all_labels.flatten(), (all_preds > 0.5).flatten())
+    cm = confusion_matrix(all_labels.flatten(), (torch.sigmoid(np.array(all_preds).flatten()) > 0.5).astype(float))
 
     # Plot confusion matrix
     plt.figure(figsize=(8, 6))
