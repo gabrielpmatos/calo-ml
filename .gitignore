@@ -13,3 +13,4 @@ analysis/.DS_Store
 .DS_Store
 *.pth
 *.pyc
+./cache
