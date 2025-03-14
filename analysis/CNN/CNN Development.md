@@ -391,3 +391,80 @@ ELECTRO HW AND DISCRETE NOOO ~ 3hrs
 - Switch over to the hdf5 style **first**, it has pre-normalized cell energies so I wouldn't need to worry about that.
 - Thank **GOD** that it's not like a data issue
 - The GNN has a YAML file it reads in and runs it all against, the fork is `11-gnn` inside the configs file.
+
+### Memory and Performance Issues
+I either run fast with all my data thrown into memory, or incredibly slow by running an IO operation each time I need to access the data. Originally I got the best balance taking 4 weeks to train. Some timing code showed the IO operation was constraining me, so I pre-calculated the grid information (only runs once each model initialization, saves time). Then I also pre-calculated the tensor information from the data into chunks. Larger chunks means les IO access and faster speed, but smaller means I can work with lower memory. I then can queue up chunks in memory. Right now for the gpu1 memory constraint (I trained with about 1gb of remaining memory)
+
+
+```
+Batch 11/49993, Loss: 0.7630, Avg batch: 0.575s, Data loading: 0.146s, Compute: 0.359s, Est. remaining: 478.7 min
+Batch 21/49993, Loss: 0.5614, Avg batch: 0.433s, Data loading: 0.203s, Compute: 0.193s, Est. remaining: 360.5 min
+Batch 31/49993, Loss: 0.9775, Avg batch: 0.402s, Data loading: 0.243s, Compute: 0.135s, Est. remaining: 335.1 min
+Batch 41/49993, Loss: 0.8518, Avg batch: 0.366s, Data loading: 0.242s, Compute: 0.104s, Est. remaining: 304.4 min
+Batch 51/49993, Loss: 0.6357, Avg batch: 0.362s, Data loading: 0.260s, Compute: 0.086s, Est. remaining: 300.9 min
+Batch 61/49993, Loss: 0.5986, Avg batch: 0.348s, Data loading: 0.261s, Compute: 0.074s, Est. remaining: 289.4 min
+Batch 71/49993, Loss: 0.6090, Avg batch: 0.346s, Data loadin
+```
+
+### Reading of Previous Paper
+
+I'm not sure if this in particular made a difference from the initial arch since there were other issues I found later, but I implemented multiple streams for our layers (1-2 and 5-6 later combined). Then training for 12 epochs (stopped to analyze separate code behavior and over plateau of validation) yielded
+
+![](hdf5Model/output/test_roc_curve.png)
+Curve looks good and doesnt indicate anything bad, its where we expect to be!
+
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250314090345.png)
+
+![](hdf5Model/output/final_training_curves.png)
+
+I can actually go and check that false negatives were because
+
+layer 4,5,6 contain useful no information
+- **Could be interesting to remove layers 5 and 6 and see if performance changes! Single photons do make it further**
+- Can also go back and just use the single stream to see performance as well
+
+If I want to play with hyperparam optimization, I can use the system called CONDOR. Lets me use and abuse cpu and gpu power,Its a bunch if digital servers where I can run the iterations at the same time.
+Can set up a meeting with Gabe and example scripts on how to set this up.  Not rn cause he's on vacation
+
+2 plots could be interesting, 1 for mass ranges
+
+He takes a bunch of roc curves and splits them to different mass ranges. It would be interesting to see if I get better performance with versus worse mass ranges.
+Mass is pre-given in the file. We have the ALPs decay to photons wi
+
+Instead of testing inspeficic ranges
+- Dont wanna do that, cause you need to quantify all dataset uncertainty. Two models, and two uncertainty is really over-complicated. I can just only make the ROC curve over the data in a given range
+	- Basically only filter during the ROC curve calc
+
+https://indico.cern.ch/event/1500377/contributions/6317300/attachments/3024622/5337739/20250303_peeking_transformer.pdf
+
+I graph the alps and the $\gamma$ versus the CNN score
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250314093721.png)
+
+to see how the model is classifying them with different scores
+- Just what value does the CNN end up giving you for a spefcific event
+Write code for the two plots (ROC) and mass reconstruction first, since they're needed
+
+Watch how the different match ranges affect the ROC curve and AUC
+
+Lauren will be back Friday next week, but we can meet or not
+
+- Remember to ask about lxplusgpu
+
+https://atlas-software.docs.cern.ch/athena/gpu/
+
+There's also the SWAN service (their jupyter service)
+
+It's also totally cool to just message Lauren/Andeen and can just ask them about the usage and sharing in the main chat
+
+If I can have my computing limit stuff to a script, I can write a guide
+- Just like document and give examples of it
+
+Put all this in slides (3-4) for Monday
+- Base explanation, zero padding
+- plots
+- 2 new recommended plots
+
+https://docs.google.com/presentation/d/1_1gyIwufyQLmgJTA0DuAtX8xFk04GOx6stnQS1Y04M8/edit#slide=id.p1
+
+The above is the kickoff slides which summarizes where we currently are and I can reference that
