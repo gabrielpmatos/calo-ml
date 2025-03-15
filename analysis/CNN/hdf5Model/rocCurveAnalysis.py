@@ -7,7 +7,7 @@ from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from analysis.CNN.hdf5Model.trainingMain import CalorimeterCNN
+from multiStreamCNN import CalorimeterCNN
 
 # paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
