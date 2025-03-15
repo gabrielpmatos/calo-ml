@@ -53,4 +53,3 @@ RECOMMENDATIONS FOR MODEL ARCHITECTURE:
 3. FEATURE_IMPORTANCE
    Finding: Top features: daughter_dR, particle_mass, f_side
    Recommendation: Consider adding these features as additional inputs to the final classification layers
-

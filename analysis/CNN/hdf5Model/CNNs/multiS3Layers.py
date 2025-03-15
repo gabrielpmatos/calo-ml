@@ -7,7 +7,8 @@ import numpy as np
 
 class CalorimeterCNN(nn.Module):
     """
-    Multi-stream CNN architecture for calorimeter data based on DenseNet principles
+    Modified multi-stream CNN architecture that only processes the first 3 layers
+    while maintaining the same input structure
     """
 
     def __init__(self, input_shape=(6, 64, 64)):
@@ -31,7 +32,6 @@ class CalorimeterCNN(nn.Module):
             nn.MaxPool2d(2),
             nn.Dropout2d(0.1),
         )
-
         # Layer 3 stream (wider spread)
         self.layer3_stream = nn.Sequential(
             nn.Conv2d(1, 16, kernel_size=7, padding=3),
@@ -41,36 +41,8 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout2d(0.15),
         )
 
-        # Layer 4 stream (wider spread)
-        self.layer4_stream = nn.Sequential(
-            nn.Conv2d(1, 16, kernel_size=7, padding=3),
-            nn.BatchNorm2d(16),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Dropout2d(0.2),
-        )
-
-        # Layer 5 stream (wider spread)
-        self.layer5_stream = nn.Sequential(
-            nn.Conv2d(1, 8, kernel_size=7, padding=3),  # Reduced filters due to sparsity
-            nn.BatchNorm2d(8),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Dropout2d(0.2),
-        )
-
-        # Layer 6 stream (extremely wide but very sparse)
-        self.layer6_stream = nn.Sequential(
-            nn.Conv2d(1, 4, kernel_size=9, padding=4),  # Minimal filters due to extreme sparsity
-            nn.BatchNorm2d(4),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-            nn.Dropout2d(0.3),
-        )
-
-        # Cross-connection layers (for layer correlations)
-        self.cross_12 = nn.Conv2d(16, 16, kernel_size=1)  # Layer 1->2 (negative correlation)
-        self.cross_56 = nn.Conv2d(8, 4, kernel_size=1)  # Layer 5->6 (positive correlation)
+        # Cross-connection only for layer 1-2 (negative correlation)
+        self.cross_12 = nn.Conv2d(16, 16, kernel_size=1)
 
         # Second stage: process merged features
         self.merged_conv = nn.Sequential(
@@ -83,7 +55,6 @@ class CalorimeterCNN(nn.Module):
 
         # Calculate flattened size
         with torch.no_grad():
-            # Setup placeholder tensors
             x = torch.zeros(1, *input_shape)
             dummy_processed = self._process_streams(x)
             dummy_merged = self.merged_conv(dummy_processed)
@@ -91,11 +62,11 @@ class CalorimeterCNN(nn.Module):
 
         # Final fully connected layers
         self.fc = nn.Sequential(
-            nn.Linear(self.flat_features, 256),  # Reduced from 512 to save parameters
+            nn.Linear(self.flat_features, 256),
             nn.BatchNorm1d(256),
             nn.ReLU(),
             nn.Dropout(0.3),
-            nn.Linear(256, 64),  # Reduced from 256 to save parameters
+            nn.Linear(256, 64),
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.Dropout(0.3),
@@ -107,28 +78,27 @@ class CalorimeterCNN(nn.Module):
         # Split input by layer
         x_layers = torch.split(x, 1, dim=1)
 
-        # Process each layer through its dedicated stream
+        # Process only the first 3 layers meaningfully
         l1 = self.layer1_stream(x_layers[0])
         l2 = self.layer2_stream(x_layers[1])
         l3 = self.layer3_stream(x_layers[2])
-        l4 = self.layer4_stream(x_layers[3])
-        l5 = self.layer5_stream(x_layers[4])
-        l6 = self.layer6_stream(x_layers[5])
 
-        # Apply cross-connections (based on layer correlations)
-        # Negative correlation between layers 1 & 2 (subtract)
+        # Create zero-filled tensors for layers 4-6
+        # (still using the original inputs)
+        l4 = torch.zeros_like(l1)
+        # Same shape as l1 but filled with zeros
+        l5 = torch.zeros(l1.shape[0], 8, l1.shape[2], l1.shape[3], device=l1.device)
+        l6 = torch.zeros(l1.shape[0], 4, l1.shape[2], l1.shape[3], device=l1.device)
+
+        # Apply cross-connection only between layers 1 & 2
         l1_adapted = self.cross_12(l1)
         l2 = l2 - 0.2 * F.interpolate(l1_adapted, size=l2.shape[2:], mode="bilinear", align_corners=False)
 
-        # Positive correlation between layers 5 & 6 (add)
-        l5_adapted = self.cross_56(l5)
-        l6 = l6 + 0.5 * F.interpolate(l5_adapted, size=l6.shape[2:], mode="bilinear", align_corners=False)
-
-        # Concatenate all layer outputs
+        # Concatenate all layer outputs (including the zeroed-out ones)
         return torch.cat([l1, l2, l3, l4, l5, l6], dim=1)
 
     def forward(self, x):
-        # Process through layer-specific streams with cross-connections
+        # Same forward pass as original
         x = self._process_streams(x)
 
         # Further processing with merged features
@@ -139,5 +109,4 @@ class CalorimeterCNN(nn.Module):
 
         # Final classification
         x = self.fc(x)
-
         return x

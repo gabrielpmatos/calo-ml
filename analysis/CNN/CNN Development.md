@@ -37,6 +37,7 @@ Future feature implementations(?):
 - Layer energies (ECAL_e->HCAL_e)
 
 We can use the global variables for the clusters as well, but in this setup it would be hard to implement because global variable implementation is just objectively harder in this architecture.
+
 ## Iteration 2
 Performance seemed consistently poor on training and validation, and after some research I think it was under-fitting. I attempted to correct for that with a third convolutional layer but then I think I ended up overfitting and the performance degraded.
 
@@ -93,7 +94,7 @@ Also just general code sanitation overhaul, so that it's all in scripts.
 Parameter optimization could also be interesting and I just run them in a batch at the same time.
 - Esp with the larger
 Dr. Andeen has a tutorial, Lauren is also sending some linked below:
--
+
 Move from pi_0 to alps in the training data. I can see if that affects the performance too.
 They're hoping to be done with this by early summer.
 Files here (just test against these):
@@ -309,8 +310,6 @@ Early stopping triggered
 
 
 
-
-
 ### Data Analysis
 ```
 Class Distribution: {'class_counts': [9900, 8600], 'class_fractions': [0.5351351499557495, 0.4648648500442505]} Layer Statistics: photon statistics: Mean energy per layer: [20623.0390625, 37581.57421875, 320.6932067871094, 306.10076904296875, 9.698392868041992, 0.12662361562252045] Sparsity per layer: [0.9996119141578674, 0.9984930157661438, 0.9993300437927246, 0.9994968175888062, 0.9999626874923706, 0.9999995827674866] non_photon statistics: Mean energy per layer: [26805.986328125, 29901.87109375, 186.90452575683594, 188.20404052734375, 7.807442665100098, 0.07263314723968506] Sparsity per layer: [0.9995942711830139, 0.9985735416412354, 0.9994213581085205, 0.9995364546775818, 0.999967634677887, 0.9999994039535522] Layer Correlations: Layer 0 correlations: [0.9999998807907104, -0.003177083795890212, -0.007606362458318472, -0.007635192479938269, -0.0038443056400865316, -0.001186299603432417] Layer 1 correlations: [-0.0031770840287208557, 1.0, 0.1776348352432251, 0.07349734753370285, -0.004034155514091253, -0.0017221641028299928] Layer 2 correlations: [-0.007606362458318472, 0.1776348203420639, 1.0, 0.8284330368041992, 0.06877807527780533, -0.0009403146686963737] Layer 3 correlations: [-0.007635193411260843, 0.07349734753370285, 0.828433096408844, 1.0, 0.1416957676410675, 0.0002136936818715185] Layer 4 correlations: [-0.0038443056400865316, -0.004034155514091253, 0.06877807527780533, 0.1416957676410675, 1.0, 0.005834393668919802] Layer 5 correlations: [-0.001186299603432417, -0.001722163986414671, -0.0009403146686963737, 0.00021369369642343372, 0.005834393203258514, 1.0]
@@ -418,8 +417,8 @@ Curve looks good and doesnt indicate anything bad, its where we expect to be!
 
 ![](hdf5Model/output/final_training_curves.png)
 
-I can actually go and check that false negatives were because
-
+I can actually go and check that false negatives were because of the mass
+- Future azal, they seem to have been!
 layer 4,5,6 contain useful no information
 - **Could be interesting to remove layers 5 and 6 and see if performance changes! Single photons do make it further**
 - Can also go back and just use the single stream to see performance as well
@@ -468,3 +467,8 @@ Put all this in slides (3-4) for Monday
 https://docs.google.com/presentation/d/1_1gyIwufyQLmgJTA0DuAtX8xFk04GOx6stnQS1Y04M8/edit#slide=id.p1
 
 The above is the kickoff slides which summarizes where we currently are and I can reference that
+
+
+Ran the model for 10 more epochs, and saw no significant performance improvements/
+
+To write the model which ignores the last few layers, to save like development time I'm just going to make those layers return zero so I don't need to re-preprocess.

@@ -13,7 +13,7 @@ import os.path
 
 
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve
-from multiStreamCNN import CalorimeterCNN
+from analysis.CNN.hdf5Model.CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 
