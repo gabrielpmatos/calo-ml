@@ -13,7 +13,7 @@ import os.path
 
 
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve
-from analysis.CNN.hdf5Model.CNNs.multiS3Layers import CalorimeterCNN
+from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 
@@ -312,7 +312,7 @@ def main():
         "--continue-training", action="store_true", help="Continue training from a previously saved model"
     )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
-    parser.add_argument("--epochs", type=int, default=10, help="Number of epochs to train (default: 10)")
+    parser.add_argument("--epochs", type=int, default=20, help="Number of epochs to train (default: 10)")
     parser.add_argument(
         "--model-path",
         type=str,
