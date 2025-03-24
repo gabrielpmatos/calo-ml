@@ -380,7 +380,7 @@ Medical point cloud data thus far has been the most helpful cause it's both 3D, 
 ELECTRO HW AND DISCRETE NOOO ~ 3hrs
 
 ***
-## Iteration 4
+# Iteration 4
 
 
 - We expect better performance on $\pi^{0}$ than we do on the ALPS because $\pi^{0}$ data is more spread out and distinct
@@ -471,4 +471,18 @@ The above is the kickoff slides which summarizes where we currently are and I ca
 
 Ran the model for 10 more epochs, and saw no significant performance improvements/
 
-To write the model which ignores the last few layers, to save like development time I'm just going to make those layers return zero so I don't need to re-preprocess.
+## Ignoring last 3 Layers
+
+**Motivation**: In the analysis of the data, I saw the below trend
+![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/plots/layers/energy_heatmap_by_layer.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/multiStream%20Output%20All%20Layers/analysis/plots/layers/energy_heatmap_by_layer.png)
+Layers 3,4,5 essentially have no energy in them. Lauren asked hwo removing them might impact performance given that they are ocmposed of such a weak signal. Located at `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/plots/layers/energy_heatmap_by_layer.png`. Also see `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/data/layer_correlations.csv` for direct correlation analysis.
+- More analysis was in `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/data/`
+
+
+To write the model which ignores the last few layers, to save like development time I'm just going to make those layers return zero so I don't need to re-preprocess or rewrite serious things and risk making too big of changes.
+
+Okay yeah layers 4,5,6 seem totally useless! We had early stopping triggered at epoch 15![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png)
+
+![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png)
+
+To remove the influence of those layers I just replaced them with the zero tensor, I need to check if that's a valid way to do that. I did that because I already spent the time pre-calculating the tensors of the entire dataset. While I could have recalculated them and then fixed the new model to match the shapes, it was just faster to slightly modify my existing model without those layers at all. This makes sense, since those layers are *actually* mostly zero. Replacing their result with a zero tensor would essentially do nothing. That's just with the multistream version of the model though. Anything else remains to be seen

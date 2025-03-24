@@ -2,18 +2,17 @@ import numpy as np
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
-import matplotlib.pyplot as plt
 import os
-from sklearn.metrics import roc_curve, auc, confusion_matrix
-import seaborn as sns
 from torch.optim import lr_scheduler
 import time
 import gc  # For garbage collection
 import os.path
 
 
-from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve
-from CNNs.multiS3Layers import CalorimeterCNN
+from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
+
+# from CNNs.multiS3Layers import CalorimeterCNN
+from CNNs.singleStreams import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 
@@ -216,90 +215,6 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
     all_targets = np.vstack(all_targets)
     plot_roc_curve(all_outputs, all_targets, save_path="output/validation_roc_curve.png")
     return model, history
-
-
-def evaluate_model(model, test_loader, device="cuda"):
-    """
-    Evaluate model on test set and generate performance metrics
-    """
-    device = torch.device(device if torch.cuda.is_available() else "cpu")
-    model.eval()
-
-    test_loss = 0
-    correct = 0
-    total = 0
-    all_preds = []
-    all_labels = []
-
-    criterion = nn.BCELoss()
-
-    with torch.no_grad():
-        for data, targets in test_loader:
-            data = data.to(device)
-            targets = targets.to(device).float().view(-1, 1)
-
-            outputs = model(data)
-            test_loss += criterion(outputs, targets).item()
-
-            preds = (outputs > 0.5).float()
-            correct += (preds == targets).sum().item()
-            total += targets.size(0)
-
-            all_preds.append(outputs.cpu().numpy())
-            all_labels.append(targets.cpu().numpy())
-
-            # Free up memory
-            del data, targets, outputs
-            torch.cuda.empty_cache() if torch.cuda.is_available() else None
-
-    test_loss /= len(test_loader)
-    accuracy = 100 * correct / total
-
-    all_preds = np.vstack(all_preds)
-    all_labels = np.vstack(all_labels)
-
-    # Calculate ROC curve and AUC
-    fpr, tpr, _ = roc_curve(all_labels.flatten(), all_preds.flatten())
-    roc_auc = auc(fpr, tpr)
-
-    # Calculate confusion matrix
-    cm = confusion_matrix(all_labels.flatten(), (all_preds > 0.5).flatten())
-
-    # Plot confusion matrix
-    plt.figure(figsize=(8, 6))
-    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues")
-    plt.title("Confusion Matrix")
-    plt.ylabel("True Label")
-    plt.xlabel("Predicted Label")
-    plt.savefig("output/confusion_matrix.png")
-    plt.close()
-
-    # Plot ROC curve
-    plt.figure(figsize=(8, 8))
-    plt.plot(fpr, tpr, color="darkorange", lw=2, label=f"ROC curve (area = {roc_auc:.3f})")
-    plt.plot([0, 1], [0, 1], color="navy", lw=2, linestyle="--")
-    plt.xlim([0.0, 1.0])
-    plt.ylim([0.0, 1.05])
-    plt.xlabel("False Positive Rate")
-    plt.ylabel("True Positive Rate")
-    plt.title("Receiver Operating Characteristic (Test Set)")
-    plt.legend(loc="lower right")
-    plt.grid(True)
-    plt.savefig("output/test_roc_curve.png")
-    plt.close()
-
-    print(f"Test Loss: {test_loss:.4f}")
-    print(f"Test Accuracy: {accuracy:.2f}%")
-    print(f"ROC AUC: {roc_auc:.4f}")
-
-    return {
-        "test_loss": test_loss,
-        "accuracy": accuracy,
-        "roc_auc": roc_auc,
-        "confusion_matrix": cm,
-        "fpr": fpr,
-        "tpr": tpr,
-    }
 
 
 def main():
