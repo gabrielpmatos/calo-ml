@@ -48,8 +48,8 @@ def write_norm_dict(jets, consts, out_prefix):
         yaml.dump(norm_dict, outfile)
 
 def main():
-    infile = "alp_gamma_50_100_GeV_slice_PROCESSED.h5"
-    out_prefix = "alp_gamma_50_100_GeV_slice"
+    infile = "alp_gamma_50_300_GeV_slice_PROCESSED.h5"
+    out_prefix = "alp_gamma_50_300_GeV_slice"
 
     # Load HDF5 data
     f = h5py.File(infile, "r")

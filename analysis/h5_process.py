@@ -108,7 +108,8 @@ def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], n_c
         append_to_hdf5(outfile, "consts", consts) 
 
 if __name__ == "__main__":
-    infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/output/alp/smear_50_100/alp_50_100_GeV_slice.root"),
-               Path("/data/gpmatos/calo_sim/calo-ml/condor/output/gamma/smear_50_100/gamma_50_100_GeV_slice.root")]
+    infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/alp_50_300_GeV_slice.root"),
+               Path("/data/gpmatos/calo_sim/calo-ml/condor/gamma_50_300_GeV_slice.root")]
+    #infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/output/pi0/smear_50_100/pi0_50_100_GeV_slice.root")]
     class_nums = [1, 0]
-    write_to_hdf5(infiles, Path("alp_gamma_50_100_GeV_slice_PROCESSED.h5"), class_nums)
+    write_to_hdf5(infiles, Path("alp_gamma_50_300_GeV_slice_PROCESSED.h5"), class_nums)
