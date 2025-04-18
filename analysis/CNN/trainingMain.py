@@ -19,10 +19,10 @@ from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 # Define paths
 # MAIN_PATH = "/data/azamer/ALP_HDF5/"
 
-MAIN_PATH = os.environ.get("MAIN_PATH", "/data/azamer/ALP_HDF/preprocessed")
-TRAIN_PATH = MAIN_PATH + "/train_data_metadata.json"
-TEST_PATH = MAIN_PATH + "/test_data_metadata.json"
-VAL_PATH = MAIN_PATH + "/val_data_metadata.json"
+MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
+TRAIN_PATH = MAIN_PATH + "/preprocessed/train_data_metadata.json"
+TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
+VAL_PATH = MAIN_PATH + "/preprocessed/val_data_metadata.json"
 
 # Create output directory for plots and models
 os.makedirs("output", exist_ok=True)
