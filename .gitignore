@@ -12,6 +12,8 @@ analysis/.DS_Store
 .vscode/settings.json
 .DS_Store
 *.pyc
+*pth
+*mass_point_roc_curves.png
 
 ./cache
 ./conda
