@@ -1,0 +1,21 @@
+name: cnn_hyperopt
+
+model:
+  architecture: "multiS3Layers"
+  input_shape: [6, 32, 32]
+  hyperparameters:
+    learning_rate: 0.001
+    batch_size: 16
+    epochs: 20
+    dropout_rate: 0.3
+    weight_decay: 1e-5
+    early_stopping_patience: 5
+    scheduler_patience: 3
+    scheduler_factor: 0.1
+
+data:
+  train_path: "/data/azamer/ALP_HDF5/preprocessed/train_data_metadata.json"
+  val_path: "/data/azamer/ALP_HDF5/preprocessed/val_data_metadata.json"
+  test_path: "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
+  normalization: "cluster"
+  max_chunks_in_memory: 5
