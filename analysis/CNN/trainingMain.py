@@ -254,7 +254,6 @@ def main():
     # Reduce model size by using smaller grid size
     grid_size = 32  # Smaller grid size
     model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
-    print(f"Model initialized with input shape: {model.input_shape}")
 
     # Load previous model if continuing training
     if args.continue_training:
