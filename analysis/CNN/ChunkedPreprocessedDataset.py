@@ -93,7 +93,7 @@ class ChunkedPreprocessedDataset(Dataset):
         chunk_file = os.path.join(self.base_dir, self.metadata["chunk_files"][chunk_idx])
         try:
             # Load with weights_only=False to handle numpy arrays
-            chunk_data = torch.load(chunk_file, weights_only=False, map_location="cpu")
+            chunk_data = torch.load(chunk_file, map_location="cpu")
             self.chunks[chunk_idx] = chunk_data
             self.chunk_usage.append(chunk_idx)
 
