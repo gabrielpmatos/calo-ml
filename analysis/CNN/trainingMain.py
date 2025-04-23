@@ -289,15 +289,12 @@ def main():
         shuffle=False,
         num_workers=1,  # Reduce workers
         pin_memory=(device == "cuda"),
-        persistent_workers=False,  # Disable for now
     )
 
     # Create validation dataset only when needed
     print("Loading validation dataset...")
     val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
-    val_loader = DataLoader(
-        val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
-    )
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"))
 
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
@@ -306,9 +303,7 @@ def main():
     # Only load test dataset after training
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
-    test_loader = DataLoader(
-        test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
-    )
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"))
 
     # Plot final training curves
     plot_training_curves(history, save_path="output/final_training_curves.png")
