@@ -263,9 +263,10 @@ def main():
             print("Model loaded successfully!")
         else:
             print(f"Warning: Model file {args.model_path} not found. Starting with a new model.")
-
+    print("cleared the path statement")
     # Move model to device BEFORE loading any data
     try:
+        print("Moving model to GPU...")
         model = model.to(device)
     except RuntimeError as e:
         print(f"Error moving model to GPU: {e}")
