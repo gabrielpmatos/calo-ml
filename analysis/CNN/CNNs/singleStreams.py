@@ -58,6 +58,7 @@ class CalorimeterCNN(nn.Module):
             nn.Linear(64, 1),
             nn.Sigmoid(),
         )
+        print("initialized single stream CNN")
 
     def forward(self, x):
         # Pass through convolutional layers

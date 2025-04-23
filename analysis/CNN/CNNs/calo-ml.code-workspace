@@ -1,0 +1,17 @@
+{
+	"folders": [
+		{
+			"name": "calo-ml",
+			"path": "../../.."
+		},
+		{
+			"name": "condor",
+			"path": "../../../../../../../../../Desktop/condor"
+		}
+	],
+	"settings": {
+		"files.associations": {
+			"istream": "cpp"
+		}
+	}
+}
