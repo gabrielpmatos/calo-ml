@@ -278,7 +278,7 @@ def main():
 
     # Only create the training dataset first
     print("Loading training dataset...")
-    MEM_CHUNK = 2000
+    MEM_CHUNK = 200
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
 
     # Create training data loader with reduced batch size if needed
