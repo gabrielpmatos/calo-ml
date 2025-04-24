@@ -12,7 +12,7 @@ import os.path
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
 
 # from CNNs.multiS3Layers import CalorimeterCNN
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+from CNNs.singleStreams import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 
@@ -253,7 +253,7 @@ def main():
     # Initialize model with smaller input shape if needed
     # Reduce model size by using smaller grid size
     grid_size = 32  # Smaller grid size
-    model = SingleStreamCNN_FirstThreeLayers(input_shape=(6, grid_size, grid_size))
+    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
 
     # Load previous model if continuing training
     if args.continue_training:
