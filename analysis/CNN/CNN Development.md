@@ -481,8 +481,59 @@ Layers 3,4,5 essentially have no energy in them. Lauren asked hwo removing them 
 
 To write the model which ignores the last few layers, to save like development time I'm just going to make those layers return zero so I don't need to re-preprocess or rewrite serious things and risk making too big of changes.
 
-Okay yeah layers 4,5,6 seem totally useless! We had early stopping triggered at epoch 15![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png)
+Okay yeah layers 4,5,6 seem totally useless! We had early stopping triggered at epoch 15![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/MS3L/score_distributions.png)
 
-![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png)
+![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/MS3L/mass_point_roc_curves.png)
 
 To remove the influence of those layers I just replaced them with the zero tensor, I need to check if that's a valid way to do that. I did that because I already spent the time pre-calculating the tensors of the entire dataset. While I could have recalculated them and then fixed the new model to match the shapes, it was just faster to slightly modify my existing model without those layers at all. This makes sense, since those layers are *actually* mostly zero. Replacing their result with a zero tensor would essentially do nothing. That's just with the multistream version of the model though. Anything else remains to be seen
+
+# Iteration 5
+
+All models were trained for a target of 20 epochs (though some hit an early stopping trigger)
+I ran the following models now with the known arch style
+- Multi-stream all layers (MSAL)
+- Multi-stream 3 layers (MS3L)
+- Single-stream all layers (SSAL)
+- Single-stream 3 layers (SS3L)
+All those were put through the model's chunked training data. NOTE, while the first 3 models were run with a chunk size in the preprocessed tensors of 10,000 events,  SS3L was run with chunk size of 50,000. This was just because more memory was available with it's training.
+The single stream models trained faster, but it's important to note that the GPU was under substantially less stress during their training.
+A key point is that each model seemed to have the same ROC score across distributions, but it's actual confusion matrix and CNN score distribution was different.
+
+
+
+> [!bug] Fix the scales when doing a cross comparison
+
+| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.09.59.excalidraw\|center]] |
+| ------------------------------------------------------------------------------------------------------- |
+| Confusion matrix comparison (the scales are different atm, I'll fix later)                              |
+
+
+
+
+| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.13.04.excalidraw\|center]] |
+| ------------------------------------------------------------------------------------------------------- |
+| Final training curve comparison                                                                         |
+- Note that for MSAL, the original training curves were lost because while I trained the model with more epochs on request. I need to improve my curve generation to retain the previous session's data
+
+
+| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.19.17.excalidraw\|center]] |
+| ------------------------------------------------------------------------------------------------------- |
+| Score Distribution comparision                                                                          |
+
+Distribution by mass, and distribution by ROC mass
+
+
+| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.22.01.excalidraw\|center]] |
+| ------------------------------------------------------------------------------------------------------- |
+| Score distribution Comparison by Mass                                                                   |
+
+
+| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.28.25.excalidraw\|center]] |
+| ------------------------------------------------------------------------------------------------------- |
+| ROC Score by mass                                                                                       |
+
+I think in terms of more rigorous analysis I'd want to
+- Test each model on an arbitrary amount of noise, and plot to see which does better
+- Standardize confusion matrices
+- Maybe look at the activation pattern? I'm not sure it'll be visually helpful but who knows
+- Maybe ennsable testing, I know that mixture of experts is popular nowadays for LLMs
