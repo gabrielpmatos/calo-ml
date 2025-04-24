@@ -27,10 +27,10 @@ print(f"Using device: {device}")
 
 # Model definitions
 MODEL_PATHS = {
-    "MSAL": "MSAL/best_model.pth",
-    "MS3L": "MS3L/best_model.pth",
-    "SSAL": "SSAL/best_model.pth",
-    "SS3L": "SS3L/best_model.pth",
+    "MSAL": "/code/azamer/calo-ml/analysis/CNN/MSAL/best_model.pth",
+    "MS3L": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
+    "SSAL": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
+    "SS3L": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
 }
 
 
