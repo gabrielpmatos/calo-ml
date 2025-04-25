@@ -11,7 +11,9 @@ import pandas as pd
 from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers as SingleStreamThreeLayers
+from CNNs.singleStreams import (
+    SingleStreamCNN_FirstThreeLayers as SingleStreamThreeLayers,
+)
 
 # Import your dataset class
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
@@ -96,7 +98,13 @@ def create_standardized_confusion_matrices():
         # Normalize confusion matrix
         cm_norm = cm.astype("float") / cm.sum(axis=1)[:, np.newaxis]
 
-        results[name] = {"cm": cm, "cm_norm": cm_norm, "predictions": preds, "labels": labels, "scores": scores}
+        results[name] = {
+            "cm": cm,
+            "cm_norm": cm_norm,
+            "predictions": preds,
+            "labels": labels,
+            "scores": scores,
+        }
 
     # Plot raw count confusion matrices
     plt.figure(figsize=(15, 12))
@@ -161,13 +169,21 @@ def create_standardized_confusion_matrices():
     # Save raw confusion matrices
     for name in results:
         cm = results[name]["cm"]
-        cm_df = pd.DataFrame(cm, index=["True γ (0)", "True ALP (1)"], columns=["Pred γ (0)", "Pred ALP (1)"])
+        cm_df = pd.DataFrame(
+            cm,
+            index=["True γ (0)", "True ALP (1)"],
+            columns=["Pred γ (0)", "Pred ALP (1)"],
+        )
         cm_df.to_csv(f"{OUTPUT_DIR}/{name}_raw_confusion_matrix.csv")
 
     # Save normalized confusion matrices
     for name in results:
         cm_norm = results[name]["cm_norm"]
-        cm_norm_df = pd.DataFrame(cm_norm, index=["True γ (0)", "True ALP (1)"], columns=["Pred γ (0)", "Pred ALP (1)"])
+        cm_norm_df = pd.DataFrame(
+            cm_norm,
+            index=["True γ (0)", "True ALP (1)"],
+            columns=["Pred γ (0)", "Pred ALP (1)"],
+        )
         cm_norm_df.to_csv(f"{OUTPUT_DIR}/{name}_norm_confusion_matrix.csv")
 
     # Save performance metrics
@@ -185,7 +201,9 @@ def create_standardized_confusion_matrices():
         gamma_recall = np.mean(pred_gamma[true_gamma])
         alp_recall = np.mean(pred_alp[true_alp])
 
-        gamma_precision = np.mean(true_gamma[pred_gamma]) if np.sum(pred_gamma) > 0 else 0
+        gamma_precision = (
+            np.mean(true_gamma[pred_gamma]) if np.sum(pred_gamma) > 0 else 0
+        )
         alp_precision = np.mean(true_alp[pred_alp]) if np.sum(pred_alp) > 0 else 0
 
         # Calculate ROC AUC
@@ -229,12 +247,22 @@ class ActivationVisualizer:
                     "layer3_stream": model.layer3_stream[0],
                     "merged_conv": model.merged_conv[0],
                 }
+            elif model_name == "SS3L":
+                # For single-stream three layers model, access through base_cnn
+                self.layer_names = {
+                    "conv1": model.base_cnn.conv1[0],
+                    "conv2": model.base_cnn.conv2[0],
+                    "conv3": model.base_cnn.conv3[0],
+                }
             else:
                 # For single-stream models
-                self.layer_names = {"conv1": model.conv1[0], "conv2": model.conv2[0], "conv3": model.conv3[0]}
+                self.layer_names = {
+                    "conv1": model.conv1[0],
+                    "conv2": model.conv2[0],
+                    "conv3": model.conv3[0],
+                }
         else:
             self.layer_names = layer_names
-
         # Register hooks
         for name, layer in self.layer_names.items():
             hook = layer.register_forward_hook(self._get_activation(name))
@@ -282,7 +310,9 @@ class ActivationVisualizer:
             plt.imshow(layer_data, cmap="viridis")
             plt.colorbar()
             plt.title(f"Layer {layer_idx+1} Input")
-            plt.savefig(f"{save_dir}/{self.model_name}_input_layer{layer_idx+1}.png", dpi=300)
+            plt.savefig(
+                f"{save_dir}/{self.model_name}_input_layer{layer_idx+1}.png", dpi=300
+            )
             plt.close()
 
         # Now visualize each activation layer
@@ -300,7 +330,9 @@ class ActivationVisualizer:
             # Also plot top 4 strongest channel activations
             n_channels = min(4, activation.shape[1])
             plt.figure(figsize=(15, 3 * n_channels))
-            plt.suptitle(f"{self.model_name} - {name} Top Channel Activations", fontsize=16)
+            plt.suptitle(
+                f"{self.model_name} - {name} Top Channel Activations", fontsize=16
+            )
 
             # Find channels with highest mean activation
             channel_means = activation[0].mean(dim=(1, 2))
@@ -314,7 +346,9 @@ class ActivationVisualizer:
                 plt.title(f"Channel {channel_idx}")
 
             plt.tight_layout(rect=[0, 0, 1, 0.95])
-            plt.savefig(f"{save_dir}/{self.model_name}_{name}_top_channels.png", dpi=300)
+            plt.savefig(
+                f"{save_dir}/{self.model_name}_{name}_top_channels.png", dpi=300
+            )
             plt.close()
 
 
@@ -322,7 +356,9 @@ def visualize_activations():
     """Visualize activations for representative samples"""
     # Load test dataset
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(test_dataset, batch_size=1)  # Use batch size 1 for visualization
+    test_loader = DataLoader(
+        test_dataset, batch_size=1
+    )  # Use batch size 1 for visualization
 
     # Get specific samples (2 from each class)
     sample_count = {"gamma": 0, "alp": 0}
@@ -358,7 +394,11 @@ def visualize_activations():
 # 3. Robustness Testing
 def add_uniform_noise(tensor, noise_level):
     """Add uniform noise to a tensor"""
-    noise = torch.FloatTensor(tensor.shape).uniform_(-noise_level, noise_level).to(tensor.device)
+    noise = (
+        torch.FloatTensor(tensor.shape)
+        .uniform_(-noise_level, noise_level)
+        .to(tensor.device)
+    )
     noisy_tensor = tensor + noise
     return noisy_tensor
 
@@ -443,11 +483,21 @@ def test_robustness():
     # Save results to CSV
 
     # Create DataFrame for accuracy
-    acc_df = pd.DataFrame({"noise_level": noise_levels, **{name: results[name]["accuracy"] for name in results}})
+    acc_df = pd.DataFrame(
+        {
+            "noise_level": noise_levels,
+            **{name: results[name]["accuracy"] for name in results},
+        }
+    )
     acc_df.to_csv(f"{OUTPUT_DIR}/robustness_accuracy.csv", index=False)
 
     # Create DataFrame for AUC
-    auc_df = pd.DataFrame({"noise_level": noise_levels, **{name: results[name]["auc"] for name in results}})
+    auc_df = pd.DataFrame(
+        {
+            "noise_level": noise_levels,
+            **{name: results[name]["auc"] for name in results},
+        }
+    )
     auc_df.to_csv(f"{OUTPUT_DIR}/robustness_auc.csv", index=False)
 
     return results
@@ -477,9 +527,15 @@ def create_ensemble():
     # Create different ensemble methods
     ensembles = {
         "Average": np.mean([model_predictions[name] for name in models], axis=0),
-        "MS_Average": np.mean([model_predictions["MSAL"], model_predictions["MS3L"]], axis=0),
-        "SS_Average": np.mean([model_predictions["SSAL"], model_predictions["SS3L"]], axis=0),
-        "All3L_Average": np.mean([model_predictions["MS3L"], model_predictions["SS3L"]], axis=0),
+        "MS_Average": np.mean(
+            [model_predictions["MSAL"], model_predictions["MS3L"]], axis=0
+        ),
+        "SS_Average": np.mean(
+            [model_predictions["SSAL"], model_predictions["SS3L"]], axis=0
+        ),
+        "All3L_Average": np.mean(
+            [model_predictions["MS3L"], model_predictions["SS3L"]], axis=0
+        ),
         "Weighted": (
             0.3 * model_predictions["MSAL"]
             + 0.3 * model_predictions["MS3L"]
@@ -511,20 +567,32 @@ def create_ensemble():
         binary_preds = (scores > 0.5).astype(int)
         accuracy = np.mean(binary_preds == labels)
 
-        results[f"Ensemble_{name}"] = {"fpr": fpr, "tpr": tpr, "auc": roc_auc, "accuracy": accuracy}
+        results[f"Ensemble_{name}"] = {
+            "fpr": fpr,
+            "tpr": tpr,
+            "auc": roc_auc,
+            "accuracy": accuracy,
+        }
 
     # Plot ROC curves
     plt.figure(figsize=(10, 8))
 
     # First plot individual models
     for name in models:
-        plt.plot(results[name]["fpr"], results[name]["tpr"], label=f"{name} (AUC = {results[name]['auc']:.3f})")
+        plt.plot(
+            results[name]["fpr"],
+            results[name]["tpr"],
+            label=f"{name} (AUC = {results[name]['auc']:.3f})",
+        )
 
     # Then plot ensembles with dashed lines
     for name in ensembles:
         key = f"Ensemble_{name}"
         plt.plot(
-            results[key]["fpr"], results[key]["tpr"], "--", label=f"Ensemble {name} (AUC = {results[key]['auc']:.3f})"
+            results[key]["fpr"],
+            results[key]["tpr"],
+            "--",
+            label=f"Ensemble {name} (AUC = {results[key]['auc']:.3f})",
         )
 
     plt.plot([0, 1], [0, 1], "k--")
@@ -546,7 +614,12 @@ def create_ensemble():
     x = np.arange(len(sorted_names))
     width = 0.35
 
-    plt.bar(x - width / 2, [accuracies[name] for name in sorted_names], width, label="Accuracy")
+    plt.bar(
+        x - width / 2,
+        [accuracies[name] for name in sorted_names],
+        width,
+        label="Accuracy",
+    )
     plt.bar(x + width / 2, [aucs[name] for name in sorted_names], width, label="AUC")
 
     plt.xlabel("Model", fontsize=14)
@@ -562,7 +635,9 @@ def create_ensemble():
     # Save overall performance metrics
     metrics = []
     for name, result in results.items():
-        metrics.append({"model": name, "accuracy": result["accuracy"], "auc": result["auc"]})
+        metrics.append(
+            {"model": name, "accuracy": result["accuracy"], "auc": result["auc"]}
+        )
 
     metrics_df = pd.DataFrame(metrics)
     metrics_df.to_csv(f"{OUTPUT_DIR}/ensemble_performance_metrics.csv", index=False)
