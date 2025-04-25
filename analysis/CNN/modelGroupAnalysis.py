@@ -201,9 +201,7 @@ def create_standardized_confusion_matrices():
         gamma_recall = np.mean(pred_gamma[true_gamma])
         alp_recall = np.mean(pred_alp[true_alp])
 
-        gamma_precision = (
-            np.mean(true_gamma[pred_gamma]) if np.sum(pred_gamma) > 0 else 0
-        )
+        gamma_precision = np.mean(true_gamma[pred_gamma]) if np.sum(pred_gamma) > 0 else 0
         alp_precision = np.mean(true_alp[pred_alp]) if np.sum(pred_alp) > 0 else 0
 
         # Calculate ROC AUC
@@ -310,9 +308,7 @@ class ActivationVisualizer:
             plt.imshow(layer_data, cmap="viridis")
             plt.colorbar()
             plt.title(f"Layer {layer_idx+1} Input")
-            plt.savefig(
-                f"{save_dir}/{self.model_name}_input_layer{layer_idx+1}.png", dpi=300
-            )
+            plt.savefig(f"{save_dir}/{self.model_name}_input_layer{layer_idx+1}.png", dpi=300)
             plt.close()
 
         # Now visualize each activation layer
@@ -330,9 +326,7 @@ class ActivationVisualizer:
             # Also plot top 4 strongest channel activations
             n_channels = min(4, activation.shape[1])
             plt.figure(figsize=(15, 3 * n_channels))
-            plt.suptitle(
-                f"{self.model_name} - {name} Top Channel Activations", fontsize=16
-            )
+            plt.suptitle(f"{self.model_name} - {name} Top Channel Activations", fontsize=16)
 
             # Find channels with highest mean activation
             channel_means = activation[0].mean(dim=(1, 2))
@@ -346,9 +340,7 @@ class ActivationVisualizer:
                 plt.title(f"Channel {channel_idx}")
 
             plt.tight_layout(rect=[0, 0, 1, 0.95])
-            plt.savefig(
-                f"{save_dir}/{self.model_name}_{name}_top_channels.png", dpi=300
-            )
+            plt.savefig(f"{save_dir}/{self.model_name}_{name}_top_channels.png", dpi=300)
             plt.close()
 
 
@@ -356,9 +348,7 @@ def visualize_activations():
     """Visualize activations for representative samples"""
     # Load test dataset
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(
-        test_dataset, batch_size=1
-    )  # Use batch size 1 for visualization
+    test_loader = DataLoader(test_dataset, batch_size=1)  # Use batch size 1 for visualization
 
     # Get specific samples (2 from each class)
     sample_count = {"gamma": 0, "alp": 0}
@@ -394,11 +384,7 @@ def visualize_activations():
 # 3. Robustness Testing
 def add_uniform_noise(tensor, noise_level):
     """Add uniform noise to a tensor"""
-    noise = (
-        torch.FloatTensor(tensor.shape)
-        .uniform_(-noise_level, noise_level)
-        .to(tensor.device)
-    )
+    noise = torch.FloatTensor(tensor.shape).uniform_(-noise_level, noise_level).to(tensor.device)
     noisy_tensor = tensor + noise
     return noisy_tensor
 
@@ -426,7 +412,7 @@ def test_robustness():
     base_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
 
     # Define noise levels
-    noise_levels = [0.0, 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0]
+    noise_levels = [0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05]
 
     # Load models
     models = {name: load_model(name) for name in MODEL_PATHS.keys()}
@@ -527,15 +513,9 @@ def create_ensemble():
     # Create different ensemble methods
     ensembles = {
         "Average": np.mean([model_predictions[name] for name in models], axis=0),
-        "MS_Average": np.mean(
-            [model_predictions["MSAL"], model_predictions["MS3L"]], axis=0
-        ),
-        "SS_Average": np.mean(
-            [model_predictions["SSAL"], model_predictions["SS3L"]], axis=0
-        ),
-        "All3L_Average": np.mean(
-            [model_predictions["MS3L"], model_predictions["SS3L"]], axis=0
-        ),
+        "MS_Average": np.mean([model_predictions["MSAL"], model_predictions["MS3L"]], axis=0),
+        "SS_Average": np.mean([model_predictions["SSAL"], model_predictions["SS3L"]], axis=0),
+        "All3L_Average": np.mean([model_predictions["MS3L"], model_predictions["SS3L"]], axis=0),
         "Weighted": (
             0.3 * model_predictions["MSAL"]
             + 0.3 * model_predictions["MS3L"]
@@ -635,9 +615,7 @@ def create_ensemble():
     # Save overall performance metrics
     metrics = []
     for name, result in results.items():
-        metrics.append(
-            {"model": name, "accuracy": result["accuracy"], "auc": result["auc"]}
-        )
+        metrics.append({"model": name, "accuracy": result["accuracy"], "auc": result["auc"]})
 
     metrics_df = pd.DataFrame(metrics)
     metrics_df.to_csv(f"{OUTPUT_DIR}/ensemble_performance_metrics.csv", index=False)
@@ -673,7 +651,10 @@ if __name__ == "__main__":
     visualize_activations()
 
     print("\n3. Testing robustness...")
-    robustness_results = test_robustness()
+    try:
+        robustness_results = test_robustness()
+    except Exception as e:
+        print(f"Error during robustness testing: {e}")
 
     print("\n4. Creating and evaluating ensembles...")
     ensemble_results = create_ensemble()
