@@ -22,7 +22,7 @@ make -j8
 ```
 
 ### Submitting jobs to condor
-The main submit script is `condor_submit.py` which takes in the following arguments:
+The main submit script is `submit_condor.py` which takes in the following arguments:
 
 ```
 options:
@@ -55,5 +55,5 @@ Here's an example that will generate 250k single-photon events
 python submit_condor.py -n 250000 -p gamma -s 42 -o gamma_test
 ```
 
-The output files will be `gamma_seed_<seed_number>_idx_<batch_index>.root`. One can then hadd the output files to make a merged version.
+The output files will be `gamma_test_seed_<seed_number>_idx_<batch_index>.root`. One can then hadd the output files to make a merged version.
 
