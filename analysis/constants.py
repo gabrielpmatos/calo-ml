@@ -65,6 +65,9 @@ CELL_VARS = [  # in MeV
 
 PARTICLE_VARS = [  # in GeV
     "particle_e",
+    "particle_m",
+    "particle_x",
+    "particle_y",
     "particle_px",
     "particle_py",
     "particle_pz",
