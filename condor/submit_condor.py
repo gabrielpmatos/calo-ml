@@ -1,12 +1,8 @@
-import os, time
-import random
-import glob
+import os
 import argparse
 
 # Defaults to maximum 1k events per batch job
-NEVENTS_PER_BATCH = 1000
-
-# ===================================================
+NEVENTS_PER_BATCH = 250 # 1000
 
 def main():
     parser = argparse.ArgumentParser()
@@ -35,58 +31,52 @@ def main():
     cwd = os.getcwd()
 
     # Sets up batches for submission
-    if n_events < NEVENTS_PER_BATCH: batches = [n_events]
+    if n_events < NEVENTS_PER_BATCH:
+        batches = [n_events]
     else:
         remainder_batch = n_events % NEVENTS_PER_BATCH
-        batches = [NEVENTS_PER_BATCH for batch in range(n_events//NEVENTS_PER_BATCH)]
-        if remainder_batch != 0: batches += [remainder_batch]
+        batches = [NEVENTS_PER_BATCH for _ in range(n_events // NEVENTS_PER_BATCH)]
+        if remainder_batch != 0:
+            batches.append(remainder_batch)
 
-    #seeds = random.shuffle(list(range(0, len(batches)) + random.randint(0, 1000))
+    # Create arguments file
+    args_file = os.path.join(cwd, "args.txt")
+    with open(args_file, "w") as args:
+        for i, batch_size in enumerate(batches):
+            idx = f"{i}".zfill(3)
+            args.write(f"{batch_size} {particle} {energy} {alp_mass} {seed} {out_prefix}_seed_{seed}_idx_{idx}\n")
+            seed += 1
 
-    for i, batch_size in enumerate(batches):
-        idx = f"{i}".zfill(3)
+    # Create Condor submit file
+    submit_file = os.path.join(cwd, "submit.sub")
+    with open(submit_file, "w") as submit:
+        submit.write(
+            f"""
+            executable            = condor_gen.sh
+            arguments             = $(batch_size) $(particle) $(energy) $(alp_mass) $(seed) $(output_file)
+            output                = logs/logs.$(ClusterId).$(ProcId).out
+            error                 = logs/logs.$(ClusterId).$(ProcId).err
+            log                   = logs/logs.$(ClusterId).log
+            universe              = vanilla
 
-        # Condor arguments
-        args = open("args.txt", "w")
-        os.system(f"echo '{batch_size} {particle} {energy} {alp_mass} {seed} {out_prefix}_seed_{seed}_idx_{idx}' >> args.txt")
-        args.close()
+            should_transfer_files = IF_NEEDED
+            when_to_transfer_output = ON_EXIT
+            initialdir            = {cwd}
+            transfer_input_files  = $(initialdir)/run_g4.sh, $(initialdir)/macro.in
+            transfer_output_files = $(output_file)
+            request_memory        = 6GB
+            request_cpus          = 8
 
-        # Condor submit script
-        # Basic options + logs
-        submit = open("submit.sub", "w")
-        os.system("echo '#!/bin/bash' >> submit.sub")
-        os.system("echo 'executable            = condor_gen.sh' >> submit.sub")
-        os.system("echo 'output                = logs/logs.$(ClusterId).$(ProcId).out' >> submit.sub")
-        os.system("echo 'error                 = logs/logs.$(ClusterId).$(ProcId).err' >> submit.sub")
-        os.system("echo 'log                   = logs/logs.$(ClusterId).log' >> submit.sub")
-        os.system("echo 'universe         = vanilla' >> submit.sub")
-        os.system("echo '' >> submit.sub")
+            queue arguments from args.txt
+            """
+        )
 
-        # Transfer files
-        os.system("echo 'should_transfer_files = IF_NEEDED' >> submit.sub")
-        os.system("echo 'when_to_transfer_output = ON_EXIT' >> submit.sub")
-        os.system(f"echo 'initialdir = {cwd}' >> submit.sub")
-        os.system(f"echo 'transfer_input_files = $(initialdir)/run_g4.sh, $(initialdir)/macro.in' >> submit.sub")
-        os.system(f"echo 'transfer_output_files = {out_prefix}_seed_{seed}_idx_{idx}.root' >> submit.sub")
+    print(f"Condor submission file created: {submit_file}")
+    print(f"Arguments file created: {args_file}")
 
-        # For UChicago Tier3 small jobs should run in the short queue
-        #if batch_size < 2001:
-        #    os.system("""echo '+queue="short"' >> submit.sub""")
-
-        # Some additional node specs
-        os.system("echo 'request_memory = 4GB' >> submit.sub")
-        os.system("echo 'request_cpus = 1' >> submit.sub")
-
-        # Arguments
-        os.system("echo 'queue arguments from args.txt' >> submit.sub")
-        submit.close()
-
-        # Submit to condor
-        os.system("condor_submit submit.sub")
-        time.sleep(0.2)
-
-        # For each job increase seed by one
-        seed += 1
+    # Submit to Condor
+    os.system(f"condor_submit {submit_file}")
 
 if __name__ == "__main__":
     main()
+
