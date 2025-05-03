@@ -3,7 +3,7 @@ import awkward as ak
 from functools import cached_property
 
 import utils
-from constants import X_TO_ETA, ECAL_DX
+from constants import X_TO_ETA, ECAL_DX, ECAL_DY
 
 
 class CalorimeterCluster(ak.Array):
@@ -73,12 +73,19 @@ class CalorimeterCluster(ak.Array):
 
     def eta_mod_calo1(self) -> ak.Array:
         """
-        Returns the value of the cluster barycenter in the *first* layer module the size of a strip cell.
+        Returns the value of the cluster barycenter eta in the *first* layer modulo the size of a strip cell.
         This measures how close to the edge of a strip cell the shower is.
 
         We use the first layer here because it provides the largest granularity for overlapping signatures.
         """
         return self.barycenter(layer=1)[0] % ECAL_DX[0]
+    
+    def phi_mod_calo1(self) -> ak.Array:
+        """
+        Returns the value of the cluster barycenter phi in the *first* layer modulo the size of a strip cell.
+        This measures how close to the edge of a strip cell the shower is.
+        """
+        return self.barycenter(layer=1)[1] % ECAL_DY[0]
 
     def layer_depth_weighted(self) -> ak.Array:
         """
