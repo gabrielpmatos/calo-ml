@@ -2,7 +2,7 @@ import os
 import argparse
 
 # Defaults to maximum 1k events per batch job
-NEVENTS_PER_BATCH = 250 # 1000
+NEVENTS_PER_BATCH = 500 # 1000
 
 def main():
     parser = argparse.ArgumentParser()

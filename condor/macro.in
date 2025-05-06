@@ -8,4 +8,4 @@
 
 # EVENT GENERATOR COMMANDS
 #/run/printProgress 100
-/run/beamOn 250
+/run/beamOn 500
