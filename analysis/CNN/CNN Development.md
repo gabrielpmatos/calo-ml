@@ -537,3 +537,34 @@ I think in terms of more rigorous analysis I'd want to
 - Standardize confusion matrices
 - Maybe look at the activation pattern? I'm not sure it'll be visually helpful but who knows
 - Maybe ennsable testing, I know that mixture of experts is popular nowadays for LLMs
+
+
+Noise level is normally 40MeV
+
+Put all the graphs into a presentation for group meeting, presenting on Monday
+
+Put it together by Sunday and I can go over it with Lauren by then
+
+Any graphical display on how I'm doing the inputs, I can work with the architecture file from before. Pictures work well. The yellow purple color graphs are hard to read but Gabe might have an example on it.
+Gabe made a plot similar for the two peak thing that I'm seeing
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250509114204.png)
+A graph like this could be good
+
+All the inputs to my architecture need to be controlled through a central YAMl file, it should be read in from a YAML file so I can easily change the architecture. This is regardless on if I do CONDOR
+This does make it easier to do CONDOR jobs though, and helps me configure better
+
+https://gitlab.cern.ch/lepton-jets/calo-ml/-/blob/15-transformer-hyperparameter-scans/condor/submit_condor.py?ref_type=heads
+
+This makes way more sense actually thank god
+
+https://gitlab.cern.ch/lepton-jets/calo-ml/-/tree/15-transformer-hyperparameter-scans/condor?ref_type=heads
+
+I can also ask ChatGPT it does know how to run CONDOR
+
+Run the YAML file locally, run a single CONDOR job submission to make sure that things work. Small stages. Then make copies of the YAML, run a few tests, then vary to see what the outcome is.
+
+ CONDOR is also a great way to test the multiple noise configurations.
+
+I can ask dev about the model sensitivity, but it goes beyond what we're working on rn.
+
+We're gonna have new data beginning of June.
