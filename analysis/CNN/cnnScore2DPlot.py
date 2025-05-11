@@ -5,14 +5,14 @@ import h5py
 from torch.utils.data import DataLoader
 import os
 import argparse
-from matplotlib.colors import LogNorm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Import model architectures
 from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers as SingleStreamThreeLayers
+from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+
 
 # Path constants
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
@@ -38,7 +38,7 @@ def load_model(model_name, device):
         model = SingleStreamCNN(input_shape=(6, 32, 32))
         model_path = MODEL_PATHS["SSAL"]
     elif model_name == "SS3L":
-        model = SingleStreamThreeLayers(input_shape=(6, 32, 32))
+        model = SingleStreamCNN_FirstThreeLayers(input_shape=(6, 32, 32))
         model_path = MODEL_PATHS["SS3L"]
     else:
         raise ValueError(f"Unknown model name: {model_name}")
@@ -124,37 +124,45 @@ def plot_score_vs_mass_heatmap(model_name, device, test_loader, raw_h5_path, sav
     alp_scores = predictions[alp_mask]
     alp_masses = masses[alp_mask]
 
-    # Get mass range for plotting
+    # Get mass range and unique mass points for plotting
     min_mass = np.min(alp_masses)
     max_mass = np.max(alp_masses)
-    # Add a small buffer to the max value for better visualization
-    plot_max_mass = max_mass * 1.1
+    unique_masses = np.unique(alp_masses)
 
     print(f"Creating heatmap with {len(alp_masses)} ALP events")
     print(f"Mass range: {min_mass:.3f} to {max_mass:.3f} GeV")
+    print(f"Unique mass points: {unique_masses}")
+
+    # Set plot range with slight padding
+    plot_min_mass = 0
+    plot_max_mass = max_mass * 1.05
 
     # Create 2D histogram/heatmap
     plt.figure(figsize=(12, 10))
 
-    # Use hist2d for better visualization with your data range
-    h = plt.hist2d(
+    # Use hexbin with appropriate gridsize for discrete mass points
+    plt.hexbin(
         alp_masses,
         alp_scores,
-        bins=[150, 100],  # More bins for better resolution
+        gridsize=[len(unique_masses) * 2, 100],  # More bins in y direction, specific to mass points in x
         cmap="viridis",
-        norm=LogNorm(),  # Use log scale for color mapping
-        range=[[0, plot_max_mass], [0, 1.0]],  # Set display ranges based on data
+        bins="log",  # Use log scale for color mapping
+        mincnt=1,  # Minimum count to display
+        extent=[plot_min_mass, plot_max_mass, 0, 1.0],  # Set display ranges based on data
     )
 
     # Add a colorbar
-    plt.colorbar(h[3], label="Event Count (log scale)")
+    plt.colorbar(label="Event Count (log scale)")
 
     plt.xlabel("ALP Mass [GeV]", fontsize=14)
     plt.ylabel("CNN Score", fontsize=14)
     plt.title(f"{model_name} Model: CNN Score vs ALP Mass", fontsize=16)
-    plt.xlim(0, plot_max_mass)
+    plt.xlim(plot_min_mass, plot_max_mass)
     plt.ylim(0, 1.0)
     plt.grid(alpha=0.3)
+
+    # Add ticks at each unique mass point for better readability
+    plt.xticks(unique_masses)
 
     plt.tight_layout()
 
