@@ -1,7 +1,3 @@
-# FULL DISCLOSURE: The current state of this
-# code was written by Claude 3.5 Sonnet. I'm hoping
-# to get the original plotting code from gabe later
-# and will update this comment accordingly.
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
@@ -9,6 +5,7 @@ import h5py
 from torch.utils.data import DataLoader
 import os
 import argparse
+from matplotlib.colors import LogNorm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Import model architectures
@@ -16,7 +13,6 @@ from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers as SingleStreamThreeLayers
-
 
 # Path constants
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
@@ -125,55 +121,40 @@ def plot_score_vs_mass_heatmap(model_name, device, test_loader, raw_h5_path, sav
 
     # Filter for only ALP events (signal)
     alp_mask = labels == 1
-    # alp_scores = predictions[alp_mask]
+    alp_scores = predictions[alp_mask]
     alp_masses = masses[alp_mask]
 
+    # Get mass range for plotting
+    min_mass = np.min(alp_masses)
+    max_mass = np.max(alp_masses)
+    # Add a small buffer to the max value for better visualization
+    plot_max_mass = max_mass * 1.1
+
     print(f"Creating heatmap with {len(alp_masses)} ALP events")
-    print(f"Mass range: {np.min(alp_masses):.3f} to {np.max(alp_masses):.3f} GeV")
+    print(f"Mass range: {min_mass:.3f} to {max_mass:.3f} GeV")
 
     # Create 2D histogram/heatmap
     plt.figure(figsize=(12, 10))
 
-    # # Use hexbin for better visualization of dense regions
-    # hb = plt.hexbin(
-    #     alp_masses,
-    #     alp_scores,
-    #     gridsize=50,
-    #     cmap="viridis",
-    #     bins="log",  # Use log scale for color mapping
-    #     mincnt=1,  # Minimum count to display
-    #     extent=[0, 2.5, 0, 1.0],  # Set display ranges [xmin, xmax, ymin, ymax]
-    # )
+    # Use hist2d for better visualization with your data range
+    h = plt.hist2d(
+        alp_masses,
+        alp_scores,
+        bins=[150, 100],  # More bins for better resolution
+        cmap="viridis",
+        norm=LogNorm(),  # Use log scale for color mapping
+        range=[[0, plot_max_mass], [0, 1.0]],  # Set display ranges based on data
+    )
 
-    # # Add a colorbar
-    # cb = plt.colorbar(label="Event Count (log scale)")
-
-    # Add reference lines at key mass values
-    masses_to_mark = [0.5, 1.0, 1.5, 2.0]
-    for mass in masses_to_mark:
-        plt.axvline(x=mass, color="red", linestyle="--", alpha=0.5)
-
-    # Add a box to highlight the low-mass region (as in your reference image)
-    plt.plot([0, 0.5, 0.5, 0, 0], [0, 0, 1, 1, 0], "r-", alpha=0.7, linewidth=2)
+    # Add a colorbar
+    plt.colorbar(h[3], label="Event Count (log scale)")
 
     plt.xlabel("ALP Mass [GeV]", fontsize=14)
     plt.ylabel("CNN Score", fontsize=14)
     plt.title(f"{model_name} Model: CNN Score vs ALP Mass", fontsize=16)
-    plt.xlim(0, 2.5)
+    plt.xlim(0, plot_max_mass)
     plt.ylim(0, 1.0)
     plt.grid(alpha=0.3)
-
-    # Add text annotation about performance vs mass
-    plt.text(
-        0.25,
-        0.1,
-        "Performance variation\nprimarily driven by\nALP mass",
-        color="red",
-        fontsize=10,
-        va="center",
-        ha="center",
-        bbox=dict(facecolor="white", alpha=0.7, boxstyle="round"),
-    )
 
     plt.tight_layout()
 
