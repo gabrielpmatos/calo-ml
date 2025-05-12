@@ -6,7 +6,7 @@ Repository for machine learning in low-level calorimeter data.
 
 To get started
 
-* First clone the repo with `git glone https://gitlab.cern.ch/lepton-jets/calo-ml.git`
+* First clone the repo with `git clone https://gitlab.cern.ch/lepton-jets/calo-ml.git`
 * Create/activate the conda environment (see [lepton-jets environment](#conda))
 * Install the [pre-commit](https://pre-commit.com/) hooks
 * Create an aptly named branch `git checkout -b dev_<YOUR_NAME>` or `-b feature_name` (or better, a [git issue](#git)) and start developing!
