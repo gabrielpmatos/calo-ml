@@ -568,3 +568,5 @@ Run the YAML file locally, run a single CONDOR job submission to make sure that 
 I can ask dev about the model sensitivity, but it goes beyond what we're working on rn.
 
 We're gonna have new data beginning of June.
+
+![[../../../../../../Supplemental Files/images/CNN Development 2025-05-11 23.38.36.excalidraw]]
