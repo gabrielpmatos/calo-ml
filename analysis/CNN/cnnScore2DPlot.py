@@ -6,6 +6,7 @@ from matplotlib.colors import LogNorm
 import h5py
 from torch.utils.data import DataLoader
 import os
+from collections import Counter
 
 # Import model architectures exactly as specified
 from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
@@ -88,17 +89,77 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     return np.array(all_scores), np.array(all_labels), masses
 
 
+def analyze_mass_distribution(masses, labels):
+    """Analyze and print the distribution of events by mass"""
+    print("\n=== Mass Distribution Analysis ===")
+
+    # Round masses to handle floating point precision
+    masses_rounded = np.round(masses, 3)
+
+    # Separate by class
+    alp_mask = labels == 1
+    photon_mask = labels == 0
+
+    alp_masses = masses_rounded[alp_mask]
+    photon_masses = masses_rounded[photon_mask]
+
+    # Count events at each mass
+    alp_mass_counts = Counter(alp_masses)
+    photon_mass_counts = Counter(photon_masses)
+
+    # Get all unique masses
+    all_unique_masses = sorted(set(list(alp_mass_counts.keys()) + list(photon_mass_counts.keys())))
+
+    print(f"\nTotal unique mass values: {len(all_unique_masses)}")
+    print(f"Mass range: {min(all_unique_masses):.3f} to {max(all_unique_masses):.3f} GeV")
+
+    print("\nEvent counts by mass:")
+    print(f"{'Mass (GeV)':>12} | {'ALPs':>8} | {'Photons':>8} | {'Total':>8}")
+    print("-" * 50)
+
+    total_alps = 0
+    total_photons = 0
+
+    for mass in all_unique_masses:
+        alp_count = alp_mass_counts.get(mass, 0)
+        photon_count = photon_mass_counts.get(mass, 0)
+        total_count = alp_count + photon_count
+
+        total_alps += alp_count
+        total_photons += photon_count
+
+        print(f"{mass:>12.3f} | {alp_count:>8} | {photon_count:>8} | {total_count:>8}")
+
+    print("-" * 50)
+    print(f"{'TOTAL':>12} | {total_alps:>8} | {total_photons:>8} | {total_alps + total_photons:>8}")
+
+    # Also print some statistics
+    print("\nMass statistics:")
+    print(f"  Number of events with mass = 0: {np.sum(masses_rounded == 0)}")
+    print(f"  Number of events with mass > 0: {np.sum(masses_rounded > 0)}")
+    print(f"  Minimum non-zero mass: {masses_rounded[masses_rounded > 0].min():.3f} GeV")
+    print(f"  Maximum mass: {masses_rounded.max():.3f} GeV")
+
+    return all_unique_masses, alp_mass_counts, photon_mass_counts
+
+
 def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     """Create 2D histogram of CNN scores vs mass"""
+
+    # First, analyze the mass distribution
+    unique_masses, alp_mass_counts, photon_mass_counts = analyze_mass_distribution(masses, labels)
 
     # Set up the figure
     fig, ax = plt.subplots(figsize=(12, 9))
 
-    # Define bins
-    # Mass bins: discrete values from 0.00 to 0.10 in steps of 0.01
-    mass_bins = np.arange(0.0, 0.11, 0.01)  # Includes 0.00, 0.01, ..., 0.10
+    # Define bins based on actual data range
+    # Since masses are discrete, center bins around the actual values
+    mass_min = 0.0
+    mass_max = 0.1
+    mass_bins = np.linspace(mass_min - 0.005, mass_max + 0.005, 12)  # 11 bins for 0.00 to 0.10
+
     # Score bins: fine-grained for better resolution
-    score_bins = np.linspace(0.0, 1.0, 101)  # 100 bins for score
+    score_bins = np.linspace(0.0, 1.0, 101)
 
     # Create separate histograms for ALPs and photons
     alp_mask = labels == 1
@@ -109,33 +170,34 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
 
     photon_hist, _, _ = np.histogram2d(masses[photon_mask], scores[photon_mask], bins=[mass_bins, score_bins])
 
-    # Combine histograms (you could also plot them separately)
+    # Combine histograms
     total_hist = alp_hist + photon_hist
 
     # Create the heatmap
-    # Use log scale for better visibility of low-density regions
     im = ax.imshow(
         total_hist.T,
         origin="lower",
         aspect="auto",
-        extent=[mass_edges[0], mass_edges[-1], score_edges[0], score_edges[-1]],
+        extent=[mass_min, mass_max, 0.0, 1.0],
         cmap="viridis",
         interpolation="nearest",
     )
 
+    # Set explicit axis limits
+    ax.set_xlim(mass_min, mass_max)
+    ax.set_ylim(0.0, 1.0)
+
     # Add the pink box overlay for problematic low-mass region
-    # (Based on your ROC analysis showing low masses perform worse)
     problem_box = plt.Rectangle(
         (0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8
     )
     ax.add_patch(problem_box)
 
-    # Add text annotation for the problem region
+    # Add text annotation
     ax.text(
         0.015,
-        0.1,
+        0.5,
         "Low mass\nALPs\n(poor\nperformance)",
-        transform=ax.transAxes,
         fontsize=12,
         color="magenta",
         ha="center",
@@ -148,21 +210,25 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     ax.set_ylabel("CNN Score", fontsize=14)
     ax.set_title(f"{model_name} - Score Distribution by Mass", fontsize=16)
 
-    # Add discrete mass values on x-axis
-    ax.set_xticks(mass_bins)
-    ax.set_xticklabels([f"{m:.2f}" for m in mass_bins], rotation=45)
+    # Set x-ticks at actual mass values
+    mass_ticks = np.arange(0.0, 0.11, 0.01)
+    ax.set_xticks(mass_ticks)
+    ax.set_xticklabels([f"{m:.2f}" for m in mass_ticks], rotation=45)
 
     # Add colorbar
     cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
     cbar.set_label("Number of Events", fontsize=12)
 
-    # Add grid for better readability
+    # Add grid
     ax.grid(True, alpha=0.3, which="both")
 
     # Add summary statistics
     total_alp = np.sum(alp_mask)
     total_photon = np.sum(photon_mask)
-    textstr = f"Total ALPs: {total_alp}\nTotal photons: {total_photon}"
+    actual_mass_min = masses.min()
+    actual_mass_max = masses.max()
+
+    textstr = f"Total ALPs: {total_alp}\nTotal photons: {total_photon}\nMass range: {actual_mass_min:.3f}-{actual_mass_max:.3f} GeV"
     props = dict(boxstyle="round", facecolor="wheat", alpha=0.8)
     ax.text(
         0.98,
@@ -179,21 +245,24 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
-    # Also create a version with log scale for better visibility
+    # Also create a version with log scale
     fig_log, ax_log = plt.subplots(figsize=(12, 9))
 
-    # Plot with log normalization
+    # Plot with log normalization (add 1 to avoid log(0))
     im_log = ax_log.imshow(
-        total_hist.T + 1,  # Add 1 to avoid log(0)
+        total_hist.T + 1,
         origin="lower",
         aspect="auto",
-        extent=[mass_edges[0], mass_edges[-1], score_edges[0], score_edges[-1]],
+        extent=[mass_min, mass_max, 0.0, 1.0],
         cmap="viridis",
         interpolation="nearest",
         norm=LogNorm(),
     )
 
-    # Add the same annotations
+    # Set the same axis limits and annotations
+    ax_log.set_xlim(mass_min, mass_max)
+    ax_log.set_ylim(0.0, 1.0)
+
     ax_log.add_patch(
         plt.Rectangle((0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8)
     )
@@ -201,8 +270,8 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     ax_log.set_xlabel("ALP Mass (GeV)", fontsize=14)
     ax_log.set_ylabel("CNN Score", fontsize=14)
     ax_log.set_title(f"{model_name} - Score Distribution by Mass (Log Scale)", fontsize=16)
-    ax_log.set_xticks(mass_bins)
-    ax_log.set_xticklabels([f"{m:.2f}" for m in mass_bins], rotation=45)
+    ax_log.set_xticks(mass_ticks)
+    ax_log.set_xticklabels([f"{m:.2f}" for m in mass_ticks], rotation=45)
     ax_log.grid(True, alpha=0.3, which="both")
     ax_log.text(
         0.98,
@@ -223,7 +292,7 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     plt.savefig(log_save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
-    print(f"Saved heatmap to {save_path}")
+    print(f"\nSaved heatmap to {save_path}")
     print(f"Saved log-scale heatmap to {log_save_path}")
 
 
@@ -242,7 +311,9 @@ def main():
 
     # Process each model
     for model_key, config in MODEL_CONFIGS.items():
-        print(f"\nProcessing {model_key} - {config['name']}...")
+        print(f"\n{'='*50}")
+        print(f"Processing {model_key} - {config['name']}")
+        print("=" * 50)
 
         # Load model
         model = load_model(config, device)
@@ -253,16 +324,18 @@ def main():
         # Print summary statistics
         alp_mask = labels == 1
         photon_mask = labels == 0
+        print("\nDataset summary:")
         print(f"  Total events: {len(labels)}")
         print(f"  ALPs: {np.sum(alp_mask)} ({np.sum(alp_mask)/len(labels)*100:.1f}%)")
         print(f"  Photons: {np.sum(photon_mask)} ({np.sum(photon_mask)/len(labels)*100:.1f}%)")
-        print(f"  Mass range: {masses.min():.3f} to {masses.max():.3f} GeV")
 
-        # Create heatmap
+        # Create heatmap (this function also prints detailed mass distribution)
         save_path = os.path.join(PLOT_DIR, f"{model_key}_score_mass_heatmap.png")
         create_score_mass_heatmap(scores, labels, masses, config["name"], save_path)
 
-    print("\nAll heatmaps generated successfully!")
+    print("\n" + "=" * 50)
+    print("All heatmaps generated successfully!")
+    print("=" * 50)
 
 
 if __name__ == "__main__":
