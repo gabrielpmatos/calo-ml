@@ -570,3 +570,10 @@ I can ask dev about the model sensitivity, but it goes beyond what we're working
 We're gonna have new data beginning of June.
 
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-05-11 23.38.36.excalidraw]]
+
+Okay actually using the heatmap idea from Lauren and Gabe, I at least figured out why the noise accuracy and AuC graphs were different!
+The AuC works off of relative score differences, while accuracy works off of the decision boundary. The MS models simply shot away from the contrasted region instantly!
+
+![[../../../../../../Supplemental Files/images/CNN Development 2025-05-12 01.40.09.excalidraw]]
+
+Why though is still a mystery, but it seems like they are at least pulling from different features.
