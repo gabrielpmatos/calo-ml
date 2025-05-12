@@ -30,7 +30,7 @@ cd salt
 python -m pip install -e .
 ```
 
-> [!note]
+> `NOTE:`
 > You must use the `photon-jets-gnn` branch for the training with SALT to work. We've made some slight modifications for how the pre-processing in SALT works to accommodate the cell-level input of our dataset, so please make sure to use our fork, the right branch, and to `pip install` as above!
 
 If you plan to run the trainings in any of the machines listed above, you can also find these environments already installed at
@@ -69,7 +69,7 @@ SALT takes in as input the train/test/val split HDF5 files, as well as two yaml 
 2. `class_dict.yaml`: describes the relative weight of classes in the dataset
 
 >>> 
-[!tip] For the `class_dict.yaml` the example below implies "class 1" has double the weight in the loss function than "class 0". This would be a scenario if, for example, you had twice as many background statistics than signal statistics and you wanted an unbiased training between signal and background.
+`TIP:` For the `class_dict.yaml` the example below implies "class 1" has double the weight in the loss function than "class 0". This would be a scenario if, for example, you had twice as many background statistics than signal statistics and you wanted an unbiased training between signal and background.
 ```
 jets:
   truth_label:
