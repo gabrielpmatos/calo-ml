@@ -1,50 +1,55 @@
+# score_mass_heatmap.py
 import torch
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import LogNorm
 import h5py
 from torch.utils.data import DataLoader
 import os
-import argparse
-from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
-# Import model architectures
+# Import model architectures exactly as specified
 from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
 
+# Import dataset
+from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
-# Path constants
+# Set paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
-RAW_H5_PATH = "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5"
-OUTPUT_DIR = "heatmap_output"
-MODEL_PATHS = {
-    "MSAL": "./MSAL/best_model.pth",
-    "MS3L": "./MS3L/best_model.pth",
-    "SSAL": "./SSAL/best_model.pth",
-    "SS3L": "./SS3L/best_model.pth",
+PLOT_DIR = "score_mass_heatmaps"
+os.makedirs(PLOT_DIR, exist_ok=True)
+
+# Model definitions
+MODEL_CONFIGS = {
+    "MSAL": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/MSAL/best_model.pth",
+        "model_class": MultiStreamCNN,
+        "name": "Multi-Stream All Layers",
+    },
+    "MS3L": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
+        "model_class": MultiStreamThreeLayers,
+        "name": "Multi-Stream 3 Layers",
+    },
+    "SSAL": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
+        "model_class": SingleStreamCNN,
+        "name": "Single-Stream All Layers",
+    },
+    "SS3L": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
+        "model_class": SingleStreamCNN_FirstThreeLayers,
+        "name": "Single-Stream 3 Layers",
+    },
 }
 
 
-def load_model(model_name, device):
-    """Load the specified model architecture and weights"""
-    if model_name == "MSAL":
-        model = MultiStreamCNN(input_shape=(6, 32, 32))
-        model_path = MODEL_PATHS["MSAL"]
-    elif model_name == "MS3L":
-        model = MultiStreamThreeLayers(input_shape=(6, 32, 32))
-        model_path = MODEL_PATHS["MS3L"]
-    elif model_name == "SSAL":
-        model = SingleStreamCNN(input_shape=(6, 32, 32))
-        model_path = MODEL_PATHS["SSAL"]
-    elif model_name == "SS3L":
-        model = SingleStreamCNN_FirstThreeLayers(input_shape=(6, 32, 32))
-        model_path = MODEL_PATHS["SS3L"]
-    else:
-        raise ValueError(f"Unknown model name: {model_name}")
-
-    print(f"Loading model from {model_path}")
-    model.load_state_dict(torch.load(model_path, map_location=device))
+def load_model(config, device):
+    """Load model with specified architecture and weights"""
+    model = config["model_class"](input_shape=(6, 32, 32))
+    model.load_state_dict(torch.load(config["path"], map_location=device))
     model.to(device)
     model.eval()
     return model
@@ -53,163 +58,211 @@ def load_model(model_name, device):
 def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     """Get model predictions along with mass information"""
     model.eval()
-    all_preds = []
+    all_scores = []
     all_labels = []
     all_indices = []
 
-    # Get predictions from model
     with torch.no_grad():
         for i, (data, labels) in enumerate(test_loader):
-            # Get batch indices
             batch_size = data.shape[0]
             batch_indices = list(range(i * batch_size, min((i + 1) * batch_size, len(test_loader.dataset))))
 
             data = data.to(device)
             outputs = model(data)
 
-            # Convert to numpy and handle different shapes safely
-            batch_preds = outputs.cpu().numpy().flatten()
+            batch_scores = outputs.cpu().numpy().flatten()
             batch_labels = labels.cpu().numpy().flatten()
 
-            all_preds.extend(batch_preds)
+            all_scores.extend(batch_scores)
             all_labels.extend(batch_labels)
             all_indices.extend(batch_indices)
 
-            if i % 50 == 0:
-                print(f"Processed {i}/{len(test_loader)} batches")
+            if i % 100 == 0:
+                print(f"    Processed {i}/{len(test_loader)} batches")
 
-    # Convert lists to numpy arrays
-    all_preds = np.array(all_preds)
-    all_labels = np.array(all_labels)
-
-    print(f"Collected predictions for {len(all_preds)} samples")
-
-    # Get mass information from original HDF5 file
+    # Get mass information
     with h5py.File(raw_h5_path, "r") as h5_file:
         mass_data = h5_file["jets"]["particle_mass"][:]
+        masses = mass_data[all_indices]
 
-        # Check if indices are within range
-        max_idx = len(mass_data) - 1
-        valid_indices = [idx for idx in all_indices if idx <= max_idx]
-
-        if len(valid_indices) < len(all_indices):
-            print(f"Warning: {len(all_indices) - len(valid_indices)} indices out of range")
-            all_preds = all_preds[: len(valid_indices)]
-            all_labels = all_labels[: len(valid_indices)]
-
-        masses = mass_data[valid_indices]
-
-    return all_preds, all_labels, masses
+    return np.array(all_scores), np.array(all_labels), masses
 
 
-def plot_score_vs_mass_heatmap(model_name, device, test_loader, raw_h5_path, save_path=None):
-    """
-    Create a heatmap visualization of CNN scores vs ALP mass
+def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
+    """Create 2D histogram of CNN scores vs mass"""
 
-    Args:
-        model_name: Name of the model to visualize (MSAL, MS3L, SSAL, SS3L)
-        device: Computation device
-        test_loader: DataLoader for test dataset
-        raw_h5_path: Path to raw HDF5 file
-        save_path: Path to save the plot (optional)
-    """
-    # Load the appropriate model
-    model = load_model(model_name, device)
+    # Set up the figure
+    fig, ax = plt.subplots(figsize=(12, 9))
 
-    # Get predictions with masses
-    predictions, labels, masses = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+    # Define bins
+    # Mass bins: discrete values from 0.00 to 0.10 in steps of 0.01
+    mass_bins = np.arange(0.0, 0.11, 0.01)  # Includes 0.00, 0.01, ..., 0.10
+    # Score bins: fine-grained for better resolution
+    score_bins = np.linspace(0.0, 1.0, 101)  # 100 bins for score
 
-    # Filter for only ALP events (signal)
+    # Create separate histograms for ALPs and photons
     alp_mask = labels == 1
-    alp_scores = predictions[alp_mask]
-    alp_masses = masses[alp_mask]
+    photon_mask = labels == 0
 
-    # Get mass range and unique mass points for plotting
-    min_mass = np.min(alp_masses)
-    max_mass = np.max(alp_masses)
-    unique_masses = np.unique(alp_masses)
+    # Compute 2D histograms
+    alp_hist, mass_edges, score_edges = np.histogram2d(masses[alp_mask], scores[alp_mask], bins=[mass_bins, score_bins])
 
-    print(f"Creating heatmap with {len(alp_masses)} ALP events")
-    print(f"Mass range: {min_mass:.3f} to {max_mass:.3f} GeV")
-    print(f"Unique mass points: {unique_masses}")
+    photon_hist, _, _ = np.histogram2d(masses[photon_mask], scores[photon_mask], bins=[mass_bins, score_bins])
 
-    # Set plot range with slight padding
-    plot_min_mass = 0
-    plot_max_mass = max_mass * 1.05
+    # Combine histograms (you could also plot them separately)
+    total_hist = alp_hist + photon_hist
 
-    # Create 2D histogram/heatmap
-    plt.figure(figsize=(12, 10))
-
-    # Use hexbin with appropriate gridsize for discrete mass points
-    plt.hexbin(
-        alp_masses,
-        alp_scores,
-        gridsize=[len(unique_masses) * 2, 100],  # More bins in y direction, specific to mass points in x
+    # Create the heatmap
+    # Use log scale for better visibility of low-density regions
+    im = ax.imshow(
+        total_hist.T,
+        origin="lower",
+        aspect="auto",
+        extent=[mass_edges[0], mass_edges[-1], score_edges[0], score_edges[-1]],
         cmap="viridis",
-        bins="log",  # Use log scale for color mapping
-        mincnt=1,  # Minimum count to display
-        extent=[plot_min_mass, plot_max_mass, 0, 1.0],  # Set display ranges based on data
+        interpolation="nearest",
     )
 
-    # Add a colorbar
-    plt.colorbar(label="Event Count (log scale)")
+    # Add the pink box overlay for problematic low-mass region
+    # (Based on your ROC analysis showing low masses perform worse)
+    problem_box = plt.Rectangle(
+        (0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8
+    )
+    ax.add_patch(problem_box)
 
-    plt.xlabel("ALP Mass [GeV]", fontsize=14)
-    plt.ylabel("CNN Score", fontsize=14)
-    plt.title(f"{model_name} Model: CNN Score vs ALP Mass", fontsize=16)
-    plt.xlim(plot_min_mass, plot_max_mass)
-    plt.ylim(0, 1.0)
-    plt.grid(alpha=0.3)
+    # Add text annotation for the problem region
+    ax.text(
+        0.015,
+        0.1,
+        "Low mass\nALPs\n(poor\nperformance)",
+        transform=ax.transAxes,
+        fontsize=12,
+        color="magenta",
+        ha="center",
+        va="center",
+        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
+    )
 
-    # Add ticks at each unique mass point for better readability
-    plt.xticks(unique_masses)
+    # Customize the plot
+    ax.set_xlabel("ALP Mass (GeV)", fontsize=14)
+    ax.set_ylabel("CNN Score", fontsize=14)
+    ax.set_title(f"{model_name} - Score Distribution by Mass", fontsize=16)
+
+    # Add discrete mass values on x-axis
+    ax.set_xticks(mass_bins)
+    ax.set_xticklabels([f"{m:.2f}" for m in mass_bins], rotation=45)
+
+    # Add colorbar
+    cbar = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cbar.set_label("Number of Events", fontsize=12)
+
+    # Add grid for better readability
+    ax.grid(True, alpha=0.3, which="both")
+
+    # Add summary statistics
+    total_alp = np.sum(alp_mask)
+    total_photon = np.sum(photon_mask)
+    textstr = f"Total ALPs: {total_alp}\nTotal photons: {total_photon}"
+    props = dict(boxstyle="round", facecolor="wheat", alpha=0.8)
+    ax.text(
+        0.98,
+        0.97,
+        textstr,
+        transform=ax.transAxes,
+        fontsize=12,
+        verticalalignment="top",
+        horizontalalignment="right",
+        bbox=props,
+    )
 
     plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
+    plt.close()
 
-    # Save if a path is provided
-    if save_path:
-        os.makedirs(os.path.dirname(save_path), exist_ok=True)
-        plt.savefig(save_path, dpi=300)
-        print(f"Plot saved to {save_path}")
+    # Also create a version with log scale for better visibility
+    fig_log, ax_log = plt.subplots(figsize=(12, 9))
 
-    return plt.gcf()
+    # Plot with log normalization
+    im_log = ax_log.imshow(
+        total_hist.T + 1,  # Add 1 to avoid log(0)
+        origin="lower",
+        aspect="auto",
+        extent=[mass_edges[0], mass_edges[-1], score_edges[0], score_edges[-1]],
+        cmap="viridis",
+        interpolation="nearest",
+        norm=LogNorm(),
+    )
+
+    # Add the same annotations
+    ax_log.add_patch(
+        plt.Rectangle((0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8)
+    )
+
+    ax_log.set_xlabel("ALP Mass (GeV)", fontsize=14)
+    ax_log.set_ylabel("CNN Score", fontsize=14)
+    ax_log.set_title(f"{model_name} - Score Distribution by Mass (Log Scale)", fontsize=16)
+    ax_log.set_xticks(mass_bins)
+    ax_log.set_xticklabels([f"{m:.2f}" for m in mass_bins], rotation=45)
+    ax_log.grid(True, alpha=0.3, which="both")
+    ax_log.text(
+        0.98,
+        0.97,
+        textstr,
+        transform=ax_log.transAxes,
+        fontsize=12,
+        verticalalignment="top",
+        horizontalalignment="right",
+        bbox=props,
+    )
+
+    cbar_log = plt.colorbar(im_log, ax=ax_log, fraction=0.046, pad=0.04)
+    cbar_log.set_label("Number of Events (log scale)", fontsize=12)
+
+    plt.tight_layout()
+    log_save_path = save_path.replace(".png", "_log.png")
+    plt.savefig(log_save_path, dpi=300, bbox_inches="tight")
+    plt.close()
+
+    print(f"Saved heatmap to {save_path}")
+    print(f"Saved log-scale heatmap to {log_save_path}")
 
 
 def main():
-    """Main function to run the heatmap visualization"""
-    parser = argparse.ArgumentParser(description="Generate CNN Score vs ALP Mass heatmap")
-    parser.add_argument(
-        "--model",
-        type=str,
-        choices=["MSAL", "MS3L", "SSAL", "SS3L"],
-        required=True,
-        help="Model architecture to visualize",
-    )
-    parser.add_argument("--test-path", type=str, default=TEST_PATH, help="Path to test data metadata")
-    parser.add_argument("--raw-h5", type=str, default=RAW_H5_PATH, help="Path to raw HDF5 file")
-    parser.add_argument("--output-dir", type=str, default=OUTPUT_DIR, help="Directory to save output")
-
-    args = parser.parse_args()
-
-    # Create output directory
-    os.makedirs(args.output_dir, exist_ok=True)
-
     # Set device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
     # Load test dataset
-    print(f"Loading test dataset from {args.test_path}")
-    test_dataset = ChunkedPreprocessedDataset(args.test_path, max_chunks_in_memory=5)
+    print("Loading test dataset...")
+    test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
     test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
 
-    # Create save path
-    save_path = os.path.join(args.output_dir, f"{args.model}_score_vs_mass_heatmap.png")
+    # Path to raw HDF5 file for mass information
+    raw_h5_path = "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5"
 
-    # Generate and save the heatmap
-    plot_score_vs_mass_heatmap(args.model, device, test_loader, args.raw_h5, save_path)
+    # Process each model
+    for model_key, config in MODEL_CONFIGS.items():
+        print(f"\nProcessing {model_key} - {config['name']}...")
 
-    print("Heatmap generation complete!")
+        # Load model
+        model = load_model(config, device)
+
+        # Get predictions with mass
+        scores, labels, masses = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+
+        # Print summary statistics
+        alp_mask = labels == 1
+        photon_mask = labels == 0
+        print(f"  Total events: {len(labels)}")
+        print(f"  ALPs: {np.sum(alp_mask)} ({np.sum(alp_mask)/len(labels)*100:.1f}%)")
+        print(f"  Photons: {np.sum(photon_mask)} ({np.sum(photon_mask)/len(labels)*100:.1f}%)")
+        print(f"  Mass range: {masses.min():.3f} to {masses.max():.3f} GeV")
+
+        # Create heatmap
+        save_path = os.path.join(PLOT_DIR, f"{model_key}_score_mass_heatmap.png")
+        create_score_mass_heatmap(scores, labels, masses, config["name"], save_path)
+
+    print("\nAll heatmaps generated successfully!")
 
 
 if __name__ == "__main__":
