@@ -144,7 +144,7 @@ def analyze_mass_distribution(masses, labels):
 
 
 def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
-    """Create 2D histogram of CNN scores vs mass"""
+    """Create 2D histogram of CNN scores vs mass with enhanced contrast"""
 
     # First, analyze the mass distribution
     unique_masses, alp_mass_counts, photon_mass_counts = analyze_mass_distribution(masses, labels)
@@ -179,7 +179,7 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
         origin="lower",
         aspect="auto",
         extent=[mass_min, mass_max, 0.0, 1.0],
-        cmap="viridis",
+        cmap="plasma",  # Changed to plasma for better contrast
         interpolation="nearest",
     )
 
@@ -232,11 +232,11 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     props = dict(boxstyle="round", facecolor="wheat", alpha=0.8)
     ax.text(
         0.98,
-        0.97,
+        0.02,
         textstr,
         transform=ax.transAxes,
         fontsize=12,
-        verticalalignment="top",
+        verticalalignment="bottom",
         horizontalalignment="right",
         bbox=props,
     )
@@ -245,19 +245,42 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
-    # Also create a version with log scale
+    # Create enhanced contrast version with log scale
     fig_log, ax_log = plt.subplots(figsize=(12, 9))
 
-    # Plot with log normalization (add 1 to avoid log(0))
+    # Apply threshold and contrast enhancement
+    hist_enhanced = total_hist.copy()
+
+    # Option 1: Apply power transformation for better contrast
+    # hist_enhanced = np.power(hist_enhanced, 0.7)  # Adjust exponent for contrast
+
+    # Option 2: Apply percentile-based clipping
+    vmin = np.percentile(hist_enhanced[hist_enhanced > 0], 5)  # 5th percentile
+    vmax = np.percentile(hist_enhanced[hist_enhanced > 0], 95)  # 95th percentile
+
+    # Plot with enhanced log normalization
     im_log = ax_log.imshow(
-        total_hist.T + 1,
+        hist_enhanced.T + 1,
         origin="lower",
         aspect="auto",
         extent=[mass_min, mass_max, 0.0, 1.0],
-        cmap="viridis",
+        cmap="hot",  # Hot colormap for high contrast
         interpolation="nearest",
-        norm=LogNorm(),
+        norm=LogNorm(vmin=vmin + 1, vmax=vmax + 1),  # Adjusted limits
     )
+
+    # Add contour lines for better visualization of structure
+    contour_levels = [10, 50, 100, 500, 1000]  # Adjust levels as needed
+    contours = ax_log.contour(
+        np.linspace(mass_min, mass_max, hist_enhanced.shape[0]),
+        np.linspace(0, 1, hist_enhanced.shape[1]),
+        hist_enhanced.T,
+        levels=contour_levels,
+        colors="white",
+        alpha=0.3,
+        linewidths=1,
+    )
+    ax_log.clabel(contours, inline=True, fontsize=8, fmt="%d")
 
     # Set the same axis limits and annotations
     ax_log.set_xlim(mass_min, mass_max)
@@ -269,31 +292,84 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
 
     ax_log.set_xlabel("ALP Mass (GeV)", fontsize=14)
     ax_log.set_ylabel("CNN Score", fontsize=14)
-    ax_log.set_title(f"{model_name} - Score Distribution by Mass (Log Scale)", fontsize=16)
+    ax_log.set_title(f"{model_name} - Score Distribution by Mass (Enhanced Contrast)", fontsize=16)
     ax_log.set_xticks(mass_ticks)
     ax_log.set_xticklabels([f"{m:.2f}" for m in mass_ticks], rotation=45)
     ax_log.grid(True, alpha=0.3, which="both")
     ax_log.text(
         0.98,
-        0.97,
+        0.02,
         textstr,
         transform=ax_log.transAxes,
         fontsize=12,
-        verticalalignment="top",
+        verticalalignment="bottom",
         horizontalalignment="right",
         bbox=props,
     )
 
     cbar_log = plt.colorbar(im_log, ax=ax_log, fraction=0.046, pad=0.04)
-    cbar_log.set_label("Number of Events (log scale)", fontsize=12)
+    cbar_log.set_label("Number of Events (enhanced contrast)", fontsize=12)
 
     plt.tight_layout()
-    log_save_path = save_path.replace(".png", "_log.png")
+    log_save_path = save_path.replace(".png", "_enhanced.png")
     plt.savefig(log_save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
+    # Create a third version with extreme contrast
+    fig_extreme, ax_extreme = plt.subplots(figsize=(12, 9))
+
+    # Apply more extreme transformation
+    hist_extreme = total_hist.copy()
+    hist_extreme = np.power(hist_extreme, 0.5)  # Square root transformation
+
+    # Apply stronger threshold
+    threshold = np.percentile(hist_extreme[hist_extreme > 0], 10)
+    hist_extreme[hist_extreme < threshold] = 0
+
+    im_extreme = ax_extreme.imshow(
+        hist_extreme.T,
+        origin="lower",
+        aspect="auto",
+        extent=[mass_min, mass_max, 0.0, 1.0],
+        cmap="inferno",  # High contrast colormap
+        interpolation="nearest",
+        norm=LogNorm(vmin=1, vmax=hist_extreme.max() + 1),
+    )
+
+    # Same annotations
+    ax_extreme.set_xlim(mass_min, mass_max)
+    ax_extreme.set_ylim(0.0, 1.0)
+    ax_extreme.add_patch(
+        plt.Rectangle((0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8)
+    )
+    ax_extreme.set_xlabel("ALP Mass (GeV)", fontsize=14)
+    ax_extreme.set_ylabel("CNN Score", fontsize=14)
+    ax_extreme.set_title(f"{model_name} - Score Distribution by Mass (Extreme Contrast)", fontsize=16)
+    ax_extreme.set_xticks(mass_ticks)
+    ax_extreme.set_xticklabels([f"{m:.2f}" for m in mass_ticks], rotation=45)
+    ax_extreme.grid(True, alpha=0.3, which="both")
+    ax_extreme.text(
+        0.98,
+        0.02,
+        textstr,
+        transform=ax_extreme.transAxes,
+        fontsize=12,
+        verticalalignment="bottom",
+        horizontalalignment="right",
+        bbox=props,
+    )
+
+    cbar_extreme = plt.colorbar(im_extreme, ax=ax_extreme, fraction=0.046, pad=0.04)
+    cbar_extreme.set_label("Number of Events (extreme contrast)", fontsize=12)
+
+    plt.tight_layout()
+    extreme_save_path = save_path.replace(".png", "_extreme.png")
+    plt.savefig(extreme_save_path, dpi=300, bbox_inches="tight")
+    plt.close()
+
     print(f"\nSaved heatmap to {save_path}")
-    print(f"Saved log-scale heatmap to {log_save_path}")
+    print(f"Saved enhanced contrast heatmap to {log_save_path}")
+    print(f"Saved extreme contrast heatmap to {extreme_save_path}")
 
 
 def main():
