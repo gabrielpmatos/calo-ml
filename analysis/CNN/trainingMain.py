@@ -269,9 +269,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
-    # Initialize model with smaller input shape if needed
-    # Reduce model size by using smaller grid size
-    grid_size = 32  # Smaller grid size
+    grid_size = 32
     model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
 
     # Load previous model if continuing training
