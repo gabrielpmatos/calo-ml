@@ -7,7 +7,7 @@ from torch.optim import lr_scheduler
 import time
 import gc  # For garbage collection
 import os.path
-
+import pandas as pd
 
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
 
@@ -28,7 +28,7 @@ VAL_PATH = MAIN_PATH + "/preprocessed/val_data_metadata.json"
 os.makedirs("output", exist_ok=True)
 
 
-def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
+def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", starting_epoch=0):
     """
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
@@ -153,6 +153,25 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda"):
             history["train_acc"].append(epoch_train_acc)
             history["val_acc"].append(epoch_val_acc)
             history["lr"].append(current_lr)
+            # Save training stats to CSV
+            stats_data = {
+                "epoch": starting_epoch + epoch + 1,
+                "train_loss": epoch_train_loss,
+                "val_loss": epoch_val_loss,
+                "train_acc": epoch_train_acc,
+                "val_acc": epoch_val_acc,
+                "learning_rate": current_lr,
+                "epoch_time": epoch_time,
+            }
+
+            stats_df = pd.DataFrame([stats_data])
+            csv_path = "output/training_stats.csv"
+
+            # Append to existing CSV or create new one
+            if os.path.exists(csv_path):
+                stats_df.to_csv(csv_path, mode="a", header=False, index=False)
+            else:
+                stats_df.to_csv(csv_path, mode="w", header=True, index=False)
 
             # Print metrics
             print(f"Epoch {epoch+1}/{n_epochs} - Time: {epoch_time:.1f}s")
@@ -256,6 +275,7 @@ def main():
     model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
 
     # Load previous model if continuing training
+    starting_epoch = 0
     if args.continue_training:
         if os.path.exists(args.model_path):
             print(f"Loading model from {args.model_path} to continue training...")
@@ -263,6 +283,11 @@ def main():
             print("Model loaded successfully!")
         else:
             print(f"Warning: Model file {args.model_path} not found. Starting with a new model.")
+        # if the path alrady exists, load the training stats
+        if os.path.exists("output/training_stats.csv"):
+            existing_stats = pd.read_csv("output/training_stats.csv")
+            starting_epoch = existing_stats["epoch"].max() if len(existing_stats) > 0 else 0
+            print(f"Continuing from epoch {starting_epoch}")
     print("cleared the path statement")
     # Move model to device BEFORE loading any data
     try:
@@ -301,7 +326,9 @@ def main():
 
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
-    trained_model, history = train_model(model, train_loader, val_loader, n_epochs=args.epochs, device=device)
+    trained_model, history = train_model(
+        model, train_loader, val_loader, n_epochs=args.epochs, device=device, starting_epoch=starting_epoch
+    )
 
     # Only load test dataset after training
     print("Loading test dataset...")
