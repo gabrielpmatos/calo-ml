@@ -8,10 +8,15 @@
 *.out
 
 # PFN files
-analysis/pfn/logs/*
-analysis/pfn/condor/*
-analysis/pfn/saved_models/*
-analysis/pfn/plots/*
+ml/pfn/logs/*
+ml/pfn/condor/*
+ml/pfn/saved_models/*
+ml/pfn/plots/*
+
+# GNN files
+ml/gnn/logs/*
+ml/gnn/optuna/*
+ml/gnn/plots/*
 
 # Samples
 samples/*

@@ -1,12 +1,12 @@
-name: photon_jets_gnn_v1
+name: photon_jets_gnn_optimal
 
 model:
   lrs_config:
-    initial: 1e-7
-    max: 5e-4
-    end: 1e-5
+    initial: 1e-07
+    max: 0.0005
+    end: 1e-05
     pct_start: 0.01
-    weight_decay: 1e-5
+    weight_decay: 1e-05
 
   model:
     class_path: salt.models.SaltModel
@@ -14,26 +14,27 @@ model:
       init_nets:
         - input_name: consts
           dense_config:
-            input_size: 8
-            output_size: &embed_dim 32
-            hidden_layers: [32]
+            input_size: 5
+            output_size: &embed_dim 64
+            hidden_layers: [128, 64]
             activation: &activation SiLU
 
       encoder:
         class_path: salt.models.TransformerEncoder
         init_args:
           embed_dim: *embed_dim
-          num_layers: 2
-          out_dim: &out_dim 32
+          num_layers: 1
+          out_dim: &out_dim 128
           mha_config:
-            num_heads: 4
+            num_heads: 8
             attention: { class_path: salt.models.ScaledDotProductAttention }
           dense_config:
             activation: *activation
+            dropout: 0.06520929915365922
 
       pool_net:
         class_path: salt.models.GlobalAttentionPooling
-        init_args: { input_size: *embed_dim }
+        init_args: { input_size: *out_dim }
 
       tasks:
         class_path: torch.nn.ModuleList
@@ -50,46 +51,44 @@ model:
                 dense_config: &task_dense_config
                   input_size: *out_dim
                   output_size: 2
-                  hidden_layers: [32, 32, 32]
+                  hidden_layers: [128, 32]
                   activation: *activation
+                  dropout: 0.06520929915365922
 
             - class_path: salt.models.RegressionTask
               init_args:
                 name: alp_mass_regression
                 input_name: jets
-                targets: particle_mass 
+                targets: particle_m
                 loss: L1Loss
                 dense_config:
-                  input_size: *embed_dim
+                  input_size: *out_dim
                   output_size: 1
                   hidden_layers: [32, 32, 32]
                   activation: *activation
-
+                  dropout: 0.06520929915365922
 
 data:
   variables:
     jets:
       - max_e_cell_e
-      - w_s3
-      - f_side
-      - f1
+      
     consts:
       - cell_e
       - cell_x
       - cell_y
       - cell_l
 
-  train_file: /data/users/gpm2117/calo_sim/calo-ml/samples/hdf5/single_photon_alp_gnn_TRAIN_FLAT_MASS.h5
-  val_file: /data/users/gpm2117/calo_sim/calo-ml/samples/hdf5/single_photon_alp_gnn_VAL_FLAT_MASS.h5 
-  norm_dict: /data/users/gpm2117/calo_sim/calo-ml/samples/hdf5/norm_dict.yaml
-  class_dict: /data/users/gpm2117/calo_sim/calo-ml/samples/hdf5/class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_class_dict.yaml
 
-  batch_size: 256
-  num_workers: 10
+  batch_size: 64
+  num_workers: 2
 
 trainer:
   max_epochs: 100
   accelerator: gpu
-  devices: 2
+  devices: 1
   precision: 32
-
