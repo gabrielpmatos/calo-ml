@@ -34,6 +34,37 @@ def get_raw_h5_path(metadata_path):
     return raw_h5_path
 
 
+def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
+    """
+    Save CNN predictions directly to the OG HDF5
+    Args:
+        predictions: numpy array of CNN scores
+        indices: list of indices corresponding to the predictions
+        raw_h5_path: path to the HDF5 file to modify
+    """
+    print(f"Saving {len(predictions)} predictions to {raw_h5_path}")
+
+    with h5py.File(raw_h5_path, "r+") as h5_file:
+        # r+ mode r/w
+        total_events = len(h5_file["jets"]["particle_mass"])
+
+        all_predictions = np.full(total_events, -1.0, dtype=np.float32)
+        # defaulting -1 for now, but might change later to NaN. No reason for this choice
+
+        all_predictions[indices] = predictions.astype(np.float32)
+        # dropping in what exists so far
+
+        # Add or update the cnn_score dataset
+        if "cnn_score" in h5_file["jets"]:
+            print("Updating existing cnn_score dataset")
+            del h5_file["jets"]["cnn_score"]
+            # Delete existing scores
+
+        h5_file["jets"]["cnn_score"] = all_predictions
+        print(f"Added cnn_score dataset with {len(predictions)} predictions")
+        print(f"Missing predictions (set to -1.0): {np.sum(all_predictions == -1.0)}")
+
+
 def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     """
     Get model predictions along with mass information
@@ -89,7 +120,7 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
 
         print(f"Retrieved {len(masses)} mass values")
 
-    return all_preds, all_labels, masses
+    return all_preds, all_labels, masses, valid_indices
 
 
 def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_point_roc_curves.png"):
@@ -334,7 +365,9 @@ def main():
 
     # Get predictions with mass information
     print("Getting predictions...")
-    predictions, labels, masses = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+    predictions, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+    # Save predictions to HDF5 file
+    save_predictions_to_hdf5(predictions, valid_indices, raw_h5_path)
 
     print("Data summary:")
     print(f"  - Predictions shape: {predictions.shape}")
