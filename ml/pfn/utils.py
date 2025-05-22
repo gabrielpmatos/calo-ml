@@ -82,9 +82,9 @@ def load_cells(file_path, features_to_exclude=None):
         jets = f['jets']
         
         # Identify which fields correspond to energy, x, and y positions
-        energy_field = 'Cal_e'
-        x_position_field = 'max_e_cell_x'  # or 'barycenter_x'
-        y_position_field = 'max_e_cell_y'  # or 'barycenter_y'
+        energy_field = 'particle_e'
+        x_position_field = 'barycenter_x'  # or 'barycenter_x'
+        y_position_field = 'barycenter_y'  # or 'barycenter_y'
         
         truth_labels = jets['truth_label'][:]
         signal_mask = truth_labels == 1
