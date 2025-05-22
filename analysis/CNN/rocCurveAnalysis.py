@@ -36,7 +36,7 @@ def get_raw_h5_path(metadata_path):
 
 def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
     """
-    Save CNN predictions directly to the original HDF5 file
+    Save CNN predictions directly to the original HDF5 file (vectorized)
 
     Args:
         predictions: numpy array of CNN scores
@@ -45,49 +45,43 @@ def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
     """
     print(f"Saving {len(predictions)} predictions to {raw_h5_path}")
 
-    with h5py.File(raw_h5_path, "r+") as h5_file:  # r+ mode for read/write
+    with h5py.File(raw_h5_path, "r+") as h5_file:
         jets_dataset = h5_file["jets"]
-
-        # Check if cnn_score field already exists in the structured array
         current_fields = list(jets_dataset.dtype.names)
 
         if "cnn_score" in current_fields:
-            print("cnn_score field already exists - will overwrite")
-            # We need to update the existing field
-            for i, idx in enumerate(indices):
-                jets_dataset[idx] = (
-                    tuple(list(jets_dataset[idx]) + [predictions[i]])
-                    if "cnn_score" not in current_fields
-                    else tuple(list(jets_dataset[idx][:-1]) + [predictions[i]])
-                )
-        else:
-            print("Adding new cnn_score field to jets dataset")
+            print("cnn_score field already exists - overwriting values")
+            # Simply update the existing field using fancy indexing
+            cnn_scores = jets_dataset["cnn_score"][:]
+            cnn_scores[indices] = predictions.astype(np.float32)
+            jets_dataset["cnn_score"][:] = cnn_scores
 
-            # Read all existing data
+        else:
+            print("Adding new cnn_score field - reading existing data...")
+            # Read all data at once
             old_data = jets_dataset[:]
 
-            # Create new dtype with cnn_score field
+            # Create new dtype
             new_dtype = jets_dataset.dtype.descr + [("cnn_score", "<f4")]
 
-            # Delete old dataset
+            print("Creating new structured array...")
+            # Create new array and initialize all fields
+            new_full_data = np.empty(len(old_data), dtype=new_dtype)
+
+            # Copy all old fields efficiently
+            for field in current_fields:
+                new_full_data[field] = old_data[field]
+
+            # Initialize cnn_score to -1.0, then set predictions
+            new_full_data["cnn_score"][:] = -1.0
+            new_full_data["cnn_score"][indices] = predictions.astype(np.float32)
+
+            print("Replacing dataset...")
+            # Delete and recreate
             del h5_file["jets"]
+            h5_file.create_dataset("jets", data=new_full_data)
 
-            # Create new dataset with expanded structure
-            new_jets = h5_file.create_dataset("jets", (len(old_data),), dtype=new_dtype)
-
-            # Copy old data and initialize cnn_score to -1
-            for i, old_row in enumerate(old_data):
-                new_row = tuple(list(old_row) + [-1.0])
-                new_jets[i] = new_row
-
-            # Fill in the predictions we have
-            for i, idx in enumerate(indices):
-                current_row = list(new_jets[idx])
-                current_row[-1] = predictions[i]  # cnn_score is the last field
-                new_jets[idx] = tuple(current_row)
-
-            print(f"Added cnn_score field with {len(predictions)} predictions")
-            print(f"Missing predictions (set to -1.0): {len(old_data) - len(predictions)}")
+        print(f"Successfully added cnn_score field with {len(predictions)} predictions")
 
 
 def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
