@@ -300,12 +300,10 @@ def overlay_training_curves(h5_path, filters="", metric="loss"):
     plt.grid(True)
     plt.savefig(f"{metric}.png")
 
-models = glob.glob(f"{MODEL_DIR}/*")
-for i, model in enumerate(models):
-    models[i] = model[13:]
+models = [os.path.basename(model) for model in glob.glob(f"{MODEL_DIR}/*")]
 
-#process_models(models, "df.h5")
+process_models(models, "latest.h5")
 
-overlay_roc_curves("test1.h5","epochs==75", "train")
-overlay_training_curves("test1.h5","epochs==75")
+overlay_roc_curves("latest.h5","epochs==75")
+overlay_training_curves("latest.h5","epochs==75")
 

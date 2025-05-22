@@ -70,8 +70,8 @@ def main():
 
     # Parse arguments
     parser = argparse.ArgumentParser()
-    parser.add_argument("-s", "--signal", type=str, help="Input signal SSV file in (file_path):(ttree_name) format.")
-    parser.add_argument("-b", "--background", type=str, help="Input background SSV file in (file_path):(ttree_name) format.")
+    parser.add_argument("--train", type=str, help="Path to input train h5")
+    parser.add_argument("--val", type=str, help="Path to input val h5")
     parser.add_argument("-depth", "--depth", type=int, help="PFN Depth (default 4)", default=4)
     parser.add_argument("-width", "--width", type=int, help="PFN widths for Phi and F (default 128)", default=128)
     parser.add_argument("-epochs", "--epochs", type=int, help="Number of epochs (default 75)", default=75)
@@ -84,8 +84,8 @@ def main():
  
     options = parser.parse_args()
 
-    signal_path = options.signal
-    background_path = options.background
+    train_path = options.train
+    val_path = options.val
     depth = options.depth
     width = options.width
     epochs = options.epochs
@@ -96,7 +96,7 @@ def main():
     RLR_factor = options.RLR_factor
     flag = options.flag
     
-    X_train, Y_train, X_test, Y_test, X_val, Y_val, scaler_e, scaler_x, scaler_y = utils.process_data(signal_path, background_path) 
+    X_train, Y_train, X_val, Y_val, _, _, scaler_e, scaler_x, scaler_y = utils.process_data(train_path, val_path, val_path) 
 
     model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
                              depth, width, epochs,

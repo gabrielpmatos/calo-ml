@@ -1,12 +1,12 @@
 import uproot
 import torch
 import os
+import h5py
 import numpy as np
 import pandas as pd
 import tensorflow as tf
 from sklearn.utils import shuffle
 from sklearn.preprocessing import MinMaxScaler
-from sklearn.model_selection import train_test_split
 from joblib import dump, load
 
 def np_to_torch(a: np.ndarray):
@@ -54,20 +54,73 @@ def save_training_results(epoch, loss, loss_val, arch_dir, model_name):
         loss_val=loss_val
     )
 
-def load_cells(signal_path, background_path):
-    signal_f = uproot.open(signal_path)
-    background_f = uproot.open(background_path)
-
-    signal_dict = signal_f.arrays(library="np")
-    background_dict = background_f.arrays(library="np") 
-
-    signal_arrays = np.stack([arr for arr in signal_dict.values()], axis=-1)
-    background_arrays = np.stack([arr for arr in background_dict.values()], axis=-1)
-
-    X = np.concatenate([signal_arrays, background_arrays], axis=0)
-    Y = np.concatenate([np.ones(signal_arrays.shape[0]), np.zeros(background_arrays.shape[0])], axis=0)
-    features = list(signal_dict.keys())
-
+def load_cells(file_path, features_to_exclude=None):
+    """
+    Load cell data from an HDF5 file into a 3D array format.
+    
+    Parameters:
+    -----------
+    file_path : str
+        Path to the HDF5 file
+    features_to_exclude : list, optional
+        List of feature names to exclude from the data
+        
+    Returns:
+    --------
+    X : numpy.ndarray
+        3D feature array with shape (samples, cells, channels)
+        where channels are [energy, x_position, y_position]
+    Y : numpy.ndarray
+        Target vector (1 for signal, 0 for background)
+    features : list
+        List of feature names
+    """
+    if features_to_exclude is None:
+        features_to_exclude = ['event_number', 'truth_label']
+    
+    with h5py.File(file_path, "r") as f:
+        jets = f['jets']
+        
+        # Identify which fields correspond to energy, x, and y positions
+        energy_field = 'Cal_e'
+        x_position_field = 'max_e_cell_x'  # or 'barycenter_x'
+        y_position_field = 'max_e_cell_y'  # or 'barycenter_y'
+        
+        truth_labels = jets['truth_label'][:]
+        signal_mask = truth_labels == 1
+        background_mask = truth_labels == 0
+        
+        signal_count = np.sum(signal_mask)
+        background_count = np.sum(background_mask)
+        total_count = signal_count + background_count
+        
+        signal_indices = np.where(signal_mask)[0]
+        background_indices = np.where(background_mask)[0]
+        
+        features = [f for f in jets.dtype.names 
+                   if f not in features_to_exclude 
+                   and f not in [energy_field, x_position_field, y_position_field]]
+        
+        print(f"features: {features}")
+        X = np.zeros((total_count, len(features) + 1, 3))
+        
+        X[:signal_count, 0, 0] = jets[energy_field][:][signal_indices]
+        X[:signal_count, 0, 1] = jets[x_position_field][:][signal_indices]
+        X[:signal_count, 0, 2] = jets[y_position_field][:][signal_indices]
+        
+        X[signal_count:, 0, 0] = jets[energy_field][:][background_indices]
+        X[signal_count:, 0, 1] = jets[x_position_field][:][background_indices]
+        X[signal_count:, 0, 2] = jets[y_position_field][:][background_indices]
+        
+        # Fill in the remaining features (if needed)
+        for i, feat in enumerate(features, start=1):
+            X[:signal_count, i, 0] = jets[feat][:][signal_indices]
+            X[signal_count:, i, 0] = jets[feat][:][background_indices]
+        
+        # Create target labels
+        Y = np.zeros(total_count)
+        Y[:signal_count] = 1.0
+        
     return X, Y, features
 
 def load_mass_split_shower_shapes(signal_path, background_path, mass_splitting=0.05, exclude_columns=[]):
@@ -123,13 +176,6 @@ def load_shower_shapes(signal_path, background_path, exclude_columns=[]):
 
     return X, Y, features
 
-def train_test_val_split(X, Y, split_ratios=[0.8, 0.1, 0.1], random_state=42):
-    train_ratio, test_ratio, val_ratio = split_ratios
-    X_train, X_test, Y_train, Y_test = train_test_split(X, Y, test_size=(1-train_ratio), random_state=random_state)
-    X_val, X_test, Y_val, Y_test = train_test_split(X_test, Y_test, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
-
-    return X_train, Y_train, X_test, Y_test, X_val, Y_val
-
 def inputs_to_dataloader(X, Y, batch_size):
     X, Y = np_to_torch(X), np_to_torch(Y)
 
@@ -140,7 +186,7 @@ def inputs_to_dataloader(X, Y, batch_size):
     dataloader = torch.utils.data.DataLoader(dataset, batch_size=batch_size)
     return dataloader
 
-def process_data(signal_path, background_path):
+def process_data(train_path, val_path, test_path):
     """
     X, Y, _ = utils.load_shower_shapes(
         signal_path, 
@@ -149,12 +195,9 @@ def process_data(signal_path, background_path):
     )
     """
 
-    X, Y, _ = load_cells(
-        signal_path, 
-        background_path, 
-    )
-
-    X_train, Y_train, X_test, Y_test, X_val, Y_val = train_test_val_split(X, Y)
+    X_train, Y_train, _ = load_cells(train_path)
+    X_val, Y_val, _ = load_cells(val_path)
+    X_test, Y_test, _ = load_cells(test_path)
 
     # Perform scaling for the energy and two separate position channels
     X_train[:, :, 0], scaler_e = apply_scaling(X_train[:, :, 0], do_fit=True)
@@ -173,4 +216,4 @@ def process_data(signal_path, background_path):
     Y_val = tf.keras.utils.to_categorical(Y_val, num_classes=2)
     Y_test = tf.keras.utils.to_categorical(Y_test, num_classes=2)
 
-    return X_train[:, :, :], Y_train, X_test[:, :, :], Y_test, X_val[:, :, :], Y_val, scaler_e, scaler_x, scaler_y
+    return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, X_test[:, :, :], Y_test, scaler_e, scaler_x, scaler_y
