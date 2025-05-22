@@ -36,7 +36,8 @@ def get_raw_h5_path(metadata_path):
 
 def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
     """
-    Save CNN predictions directly to the OG HDF5
+    Save CNN predictions directly to the original HDF5 file
+
     Args:
         predictions: numpy array of CNN scores
         indices: list of indices corresponding to the predictions
@@ -44,25 +45,49 @@ def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
     """
     print(f"Saving {len(predictions)} predictions to {raw_h5_path}")
 
-    with h5py.File(raw_h5_path, "r+") as h5_file:
-        # r+ mode r/w
-        total_events = len(h5_file["jets"]["particle_m"])
+    with h5py.File(raw_h5_path, "r+") as h5_file:  # r+ mode for read/write
+        jets_dataset = h5_file["jets"]
 
-        all_predictions = np.full(total_events, -1.0, dtype=np.float32)
-        # defaulting -1 for now, but might change later to NaN. No reason for this choice
+        # Check if cnn_score field already exists in the structured array
+        current_fields = list(jets_dataset.dtype.names)
 
-        all_predictions[indices] = predictions.astype(np.float32)
-        # dropping in what exists so far
+        if "cnn_score" in current_fields:
+            print("cnn_score field already exists - will overwrite")
+            # We need to update the existing field
+            for i, idx in enumerate(indices):
+                jets_dataset[idx] = (
+                    tuple(list(jets_dataset[idx]) + [predictions[i]])
+                    if "cnn_score" not in current_fields
+                    else tuple(list(jets_dataset[idx][:-1]) + [predictions[i]])
+                )
+        else:
+            print("Adding new cnn_score field to jets dataset")
 
-        # Add or update the cnn_score dataset
-        if "cnn_score" in h5_file["jets"]:
-            print("Updating existing cnn_score dataset")
-            del h5_file["jets"]["cnn_score"]
-            # Delete existing scores
+            # Read all existing data
+            old_data = jets_dataset[:]
 
-        h5_file["jets"]["cnn_score"] = all_predictions
-        print(f"Added cnn_score dataset with {len(predictions)} predictions")
-        print(f"Missing predictions (set to -1.0): {np.sum(all_predictions == -1.0)}")
+            # Create new dtype with cnn_score field
+            new_dtype = jets_dataset.dtype.descr + [("cnn_score", "<f4")]
+
+            # Delete old dataset
+            del h5_file["jets"]
+
+            # Create new dataset with expanded structure
+            new_jets = h5_file.create_dataset("jets", (len(old_data),), dtype=new_dtype)
+
+            # Copy old data and initialize cnn_score to -1
+            for i, old_row in enumerate(old_data):
+                new_row = tuple(list(old_row) + [-1.0])
+                new_jets[i] = new_row
+
+            # Fill in the predictions we have
+            for i, idx in enumerate(indices):
+                current_row = list(new_jets[idx])
+                current_row[-1] = predictions[i]  # cnn_score is the last field
+                new_jets[idx] = tuple(current_row)
+
+            print(f"Added cnn_score field with {len(predictions)} predictions")
+            print(f"Missing predictions (set to -1.0): {len(old_data) - len(predictions)}")
 
 
 def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
