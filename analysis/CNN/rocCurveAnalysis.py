@@ -7,7 +7,7 @@ from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+from CNNs.singleStreams import CalorimeterCNN
 
 # paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
@@ -17,7 +17,7 @@ MODEL_PATH = "./output/final_model.pth"
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
-    model = SingleStreamCNN_FirstThreeLayers(input_shape=(6, 32, 32))  # Assuming 32x32 grid size
+    model = CalorimeterCNN(input_shape=(6, 32, 32))  # Assuming 32x32 grid size
     model.to(device)
 
     # Load the saved weights
