@@ -1,0 +1,48 @@
+name: photon_jets_dnn_cc
+archive_dir: ./
+
+model:
+  name: DNN_CC_new_samples
+  layers: 
+    - 32
+    - 32
+    - 32
+
+
+data:
+  variables:
+    jets:
+      #- max_e_cell_e
+      #- R_had1
+      #- R_had1
+      #- f3
+      #- R_eta
+      #- w_eta2
+      #- R_phi
+      #- w_stot  
+      #- w_s3
+      #- f_side
+      #- dE_s
+      #- E_ratio
+      #- f1
+    consts:
+      - cell_e_div_max_e_cell_e
+      #- cell_e_div_cluster_e
+    label: truth_label
+
+
+  train_file: /data/llarson/merged_vll/updated_sim/calo_ml_LATEST_TRAIN.h5
+  val_file: /data/llarson/merged_vll/updated_sim/calo_ml_LATEST_VAL.h5
+  test_file: /data/llarson/merged_vll/updated_sim/calo_ml_LATEST_TEST_CC.h5
+
+  # n_cells is the number of cells you are taking from each event to feed into the model
+  # make sure to update n_inputs in the model section to match the number of cells you are using
+  n_cells: 200
+
+  batch_size: 5000
+  n_inputs: 200
+
+trainer:
+  n_epochs: 50
+  learning_rate: 1e-3
+  accelerator: cpu
