@@ -19,12 +19,29 @@ def np_to_torch(a: np.ndarray):
     """
     return torch.tensor(a.astype(np.float32))
 
-def apply_scaling(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
+def apply_scaling_jets(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
     if do_fit: 
         scaler.fit(a)  
 
     a_scaled = scaler.transform(a)
     return a_scaled, scaler
+
+def apply_scaling_cells(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
+    """
+    We need to first "flatten" the array and then scale, otherwise the MinMaxScaler
+    sees each cell as an individual feature and does the scaling wrong :P
+    """
+    shape = a.shape
+    a = a.reshape(-1, 1)
+
+    if do_fit: 
+        scaler.fit(a)  
+
+    a_scaled = scaler.transform(a)
+    a_scaled = a_scaled.reshape(shape)
+
+    return a_scaled, scaler
+
 
 def save_scaler(config, scaler, var):
     dump(scaler, f"{config['archive_dir']}/{config['model']['name']}_{var}_scaler.bin", compress=True)
@@ -46,7 +63,7 @@ def save_training_results(epoch, loss, loss_val, arch_dir, model_name):
     )
 
 
-def load_data_jets(config, data_split):
+def load_data_jets(config, data_split, scaler):
 
     '''
     Load jet data from the ROOT files
@@ -78,11 +95,15 @@ def load_data_jets(config, data_split):
         print(Y.shape)
 
         if data_split == "train":
-            X, scaler = apply_scaling(X, scaler = scaler, do_fit=True)
+            X, scaler = apply_scaling_jets(X, scaler = scaler, do_fit=True)
             save_scaler(config, scaler, "jets")
         else:
-            load_scaler(config, "jets")
-            X, scaler = apply_scaling(X, scaler = scaler, do_fit=False)  
+            scaler = load_scaler(config, "jets")
+            X, scaler = apply_scaling_jets(X, scaler = scaler, do_fit=False)    
+        
+        
+
+        return X, Y, jet_vars, scaler
     
     else:
         return None, Y, None, scaler
@@ -115,7 +136,7 @@ def sort_cells(X):
 
     
     
-def load_data_cells(config, data_split):
+def load_data_cells(config, data_split, scaler):
     '''
     Load cell data from the ROOT files
     With exception for only jets data, the function will return None for X
@@ -144,11 +165,11 @@ def load_data_cells(config, data_split):
         X = sort_cells(X)
 
         if data_split == "train":
-            X, scaler = apply_scaling(X, scaler = scaler, do_fit=True)
+            X, scaler = apply_scaling_cells(X, scaler = scaler, do_fit=True)
             save_scaler(config, scaler, "conts")
         else:
-            load_scaler(config, "conts")
-            X, scaler = apply_scaling(X, scaler = scaler, do_fit=False)
+            scaler = load_scaler(config, "conts")
+            X, scaler = apply_scaling_cells(X, scaler, do_fit=False)
         
 
         return X, consts_vars, scaler
