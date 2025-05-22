@@ -96,20 +96,20 @@ def main(config_file):
 
     model_name = config["model"]["name"]
     arch_dir = config["archive_dir"]
+    
+    if not os.path.exists(arch_dir):
+        os.makedirs(arch_dir)
+    
     print("I am processing data")
     X_train, Y_train, X_val, Y_val, scaler = process_data(config) 
-    utils.save_scaler(scaler, arch_dir, model_name)
     print("I am training the model")
     results, trained_model = train(X_train, Y_train, X_val, Y_val, config)
     print("I am saving the model")
 
-    if not os.path.exists(arch_dir):
-        os.makedirs(arch_dir)
 
     utils.save_model(trained_model, arch_dir, model_name)
     utils.save_training_results(*results, arch_dir, model_name)
 
 
 if __name__ == "__main__":
-    #main("photon_jets_dnn_cc.yaml")
     typer.run(main)
