@@ -34,56 +34,6 @@ def get_raw_h5_path(metadata_path):
     return raw_h5_path
 
 
-def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
-    """
-    Save CNN predictions directly to the original HDF5 file (vectorized)
-
-    Args:
-        predictions: numpy array of CNN scores
-        indices: list of indices corresponding to the predictions
-        raw_h5_path: path to the HDF5 file to modify
-    """
-    print(f"Saving {len(predictions)} predictions to {raw_h5_path}")
-
-    with h5py.File(raw_h5_path, "r+") as h5_file:
-        jets_dataset = h5_file["jets"]
-        current_fields = list(jets_dataset.dtype.names)
-
-        if "cnn_score" in current_fields:
-            print("cnn_score field already exists - overwriting values")
-            # Simply update the existing field using fancy indexing
-            cnn_scores = jets_dataset["cnn_score"][:]
-            cnn_scores[indices] = predictions.astype(np.float32)
-            jets_dataset["cnn_score"][:] = cnn_scores
-
-        else:
-            print("Adding new cnn_score field - reading existing data...")
-            # Read all data at once
-            old_data = jets_dataset[:]
-
-            # Create new dtype
-            new_dtype = jets_dataset.dtype.descr + [("cnn_score", "<f4")]
-
-            print("Creating new structured array...")
-            # Create new array and initialize all fields
-            new_full_data = np.empty(len(old_data), dtype=new_dtype)
-
-            # Copy all old fields efficiently
-            for field in current_fields:
-                new_full_data[field] = old_data[field]
-
-            # Initialize cnn_score to -1.0, then set predictions
-            new_full_data["cnn_score"][:] = -1.0
-            new_full_data["cnn_score"][indices] = predictions.astype(np.float32)
-
-            print("Replacing dataset...")
-            # Delete and recreate
-            del h5_file["jets"]
-            h5_file.create_dataset("jets", data=new_full_data)
-
-        print(f"Successfully added cnn_score field with {len(predictions)} predictions")
-
-
 def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     """
     Get model predictions along with mass information
@@ -429,7 +379,6 @@ def main():
     print("Getting predictions...")
     predictions, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
     # Save predictions to HDF5 file
-    save_predictions_to_hdf5(predictions, valid_indices, raw_h5_path)
 
     print("Data summary:")
     print(f"  - Predictions shape: {predictions.shape}")

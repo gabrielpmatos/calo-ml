@@ -95,8 +95,8 @@ def preprocess_dataset(
                 batch_grids = []
                 for i in range(len(consts_batch)):
                     # Get cell coordinates and values
-                    x = consts_batch[i]["cell_x"]
-                    y = consts_batch[i]["cell_y"]
+                    x = consts_batch[i]["cell_x_sub_barycenter"]
+                    y = consts_batch[i]["cell_y_sub_barycenter"]
                     layer = consts_batch[i]["cell_l"]
 
                     # Get energy values based on normalization
@@ -292,8 +292,8 @@ def calculate_coordinate_ranges(h5file, n_events, batch_size, normalization, ver
                 e_values = batch_consts[event_idx]["cell_e"]
 
             # Get coordinates
-            x_values = batch_consts[event_idx]["cell_x"]
-            y_values = batch_consts[event_idx]["cell_y"]
+            x_values = batch_consts[event_idx]["cell_x_sub_barycenter"]
+            y_values = batch_consts[event_idx]["cell_y_sub_barycenter"]
 
             # Identify cells with non-zero energy
             valid_mask = e_values > 0

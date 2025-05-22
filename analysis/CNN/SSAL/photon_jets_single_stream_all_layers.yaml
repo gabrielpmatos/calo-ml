@@ -1,0 +1,44 @@
+name: photon_jets_single_stream_all_layers
+archive_dir: ./SSAL
+
+model:
+  name: SingleStreamCNN_AllLayers
+  architecture: single_stream
+  input_shape: [6, 32, 32]
+
+  conv_layers:
+    - input_channels: 6
+      output_channels: 32
+      kernel_size: 5
+      padding: 2
+    - input_channels: 32
+      output_channels: 64
+      kernel_size: 3
+      padding: 1
+    - input_channels: 64
+      output_channels: 128
+      kernel_size: 3
+      padding: 1
+
+  fc_layers: [256, 64, 1]
+  dropout: 0.3
+  batch_norm: true
+
+data:
+  train_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_TRAIN.h5
+  val_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_VAL.h5
+  test_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5
+
+  preprocessing:
+    normalization: cluster
+    grid_size: 32
+    layers_used: [0, 1, 2, 3, 4, 5]
+
+  batch_size: 32
+
+trainer:
+  n_epochs: 20
+  learning_rate: 1e-3
+  optimizer: adam
+  weight_decay: 1e-5
+  accelerator: cuda
