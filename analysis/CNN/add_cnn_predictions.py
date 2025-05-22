@@ -7,12 +7,12 @@ import matplotlib.pyplot as plt
 
 # Import your existing components
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+from CNNs.singleStreams import CalorimeterCNN
 
 
 def load_cnn_model(model_path, device):
     """Load CNN model"""
-    model = SingleStreamCNN_FirstThreeLayers(input_shape=(6, 32, 32))
+    model = CalorimeterCNN(input_shape=(6, 32, 32))
     model.load_state_dict(torch.load(model_path, map_location=device, weights_only=True))
     model.to(device)
     model.eval()
