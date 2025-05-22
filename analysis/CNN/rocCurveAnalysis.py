@@ -30,7 +30,7 @@ def load_model(model_path, device):
 
 def get_raw_h5_path(metadata_path):
     """Get the original HDF5 file path"""
-    raw_h5_path = "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5"
+    raw_h5_path = "/data/azamer/ALP_HDF5/alp_gamma_50_300_GeV_merged_TEST.h5T.h5"
     return raw_h5_path
 
 
