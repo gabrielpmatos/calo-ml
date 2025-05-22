@@ -156,6 +156,7 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
     alp_predictions = predictions[alp_mask]
 
     photon_predictions = predictions[photon_mask]
+    # photon_labels = labels[photon_mask]
 
     print(f"Total ALPs: {len(alp_masses)}, Total photons: {len(photon_predictions)}")
     print(f"ALP mass range: {alp_masses.min():.4f} to {alp_masses.max():.4f} GeV")
