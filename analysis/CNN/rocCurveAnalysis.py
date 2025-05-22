@@ -46,7 +46,7 @@ def save_predictions_to_hdf5(predictions, indices, raw_h5_path):
 
     with h5py.File(raw_h5_path, "r+") as h5_file:
         # r+ mode r/w
-        total_events = len(h5_file["jets"]["particle_mass"])
+        total_events = len(h5_file["jets"]["particle_m"])
 
         all_predictions = np.full(total_events, -1.0, dtype=np.float32)
         # defaulting -1 for now, but might change later to NaN. No reason for this choice
@@ -105,7 +105,7 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     # Get mass information from original HDF5 file
     with h5py.File(raw_h5_path, "r") as h5_file:
         # Make sure we're accessing the correct indices in the original HDF5 file
-        mass_data = h5_file["jets"]["particle_mass"][:]
+        mass_data = h5_file["jets"]["particle_m"][:]
 
         # Check if indices are within range
         max_idx = len(mass_data) - 1
