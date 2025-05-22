@@ -26,8 +26,12 @@ def apply_scaling(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
     a_scaled = scaler.transform(a)
     return a_scaled, scaler
 
-def save_scaler(scaler, arch_dir: str, model_name: str):
-    dump(scaler, f"{arch_dir}/{model_name}_scaler.bin", compress=True)
+def save_scaler(config, scaler, var):
+    dump(scaler, f"{config['archive_dir']}/{config['model']['name']}_{var}_scaler.bin", compress=True)
+
+def load_scaler(config, var):
+    scaler = load(f"{config['archive_dir']}/{config['model']['name']}_{var}_scaler.bin")
+    return scaler
 
 def save_model(model, arch_dir, model_name):
     torch.save(model.state_dict(), f"{arch_dir}/{model_name}.pth")
@@ -73,10 +77,15 @@ def load_data_jets(config, data_split):
         print(X.shape)
         print(Y.shape)
 
-        return X, Y, jet_vars
+        if data_split == "train":
+            X, scaler = apply_scaling(X, scaler = scaler, do_fit=True)
+            save_scaler(config, scaler, "jets")
+        else:
+            load_scaler(config, "jets")
+            X, scaler = apply_scaling(X, scaler = scaler, do_fit=False)  
     
     else:
-        return None, Y, None
+        return None, Y, None, scaler
     
 
 def refine_consts(X, Y, config):
@@ -134,7 +143,15 @@ def load_data_cells(config, data_split):
 
         X = sort_cells(X)
 
-        return X, consts_vars
+        if data_split == "train":
+            X, scaler = apply_scaling(X, scaler = scaler, do_fit=True)
+            save_scaler(config, scaler, "conts")
+        else:
+            load_scaler(config, "conts")
+            X, scaler = apply_scaling(X, scaler = scaler, do_fit=False)
+        
+
+        return X, consts_vars, scaler
 
 
 
@@ -146,10 +163,7 @@ def load_data(config, data_split, scaler = MinMaxScaler()):
     
     '''
 
-    X_jets, Y, jet_vars = load_data_jets(config, data_split)
-
-    if X_jets is not None:
-        X_jets, scaler = apply_scaling(X_jets, scaler = scaler, do_fit=True)
+    X_jets, Y, jet_vars, scaler = load_data_jets(config, data_split, scaler)
 
     X_cells = config["data"]["variables"]["consts"]
 
@@ -159,7 +173,7 @@ def load_data(config, data_split, scaler = MinMaxScaler()):
 
     else:
         print("X_cells is NOT None")
-        X_cells, consts_vars = load_data_cells(config, data_split)
+        X_cells, consts_vars, scaler = load_data_cells(config, data_split, scaler)
         
         n_cells = config["data"]["n_cells"]
         X_cells = X_cells[:, :n_cells]
