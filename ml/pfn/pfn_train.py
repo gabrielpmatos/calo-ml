@@ -72,13 +72,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", type=str, help="Path to input train h5")
     parser.add_argument("--val", type=str, help="Path to input val h5")
-    parser.add_argument("-depth", "--depth", type=int, help="PFN Depth (default 4)", default=4)
-    parser.add_argument("-width", "--width", type=int, help="PFN widths for Phi and F (default 128)", default=128)
-    parser.add_argument("-epochs", "--epochs", type=int, help="Number of epochs (default 75)", default=75)
+    parser.add_argument("-depth", "--depth", type=int, help="PFN Depth (default 4)", default=6)
+    parser.add_argument("-width", "--width", type=int, help="PFN widths for Phi and F (default 128)", default=256)
+    parser.add_argument("-epochs", "--epochs", type=int, help="Number of epochs (default 75)", default=100)
     parser.add_argument("-lr", "--learning_rate", type=float, help="Initial learning rate for PFN (default 2e-4)", default=2e-4)
-    parser.add_argument("-bs", "--batch_size", type=int, help="Batch Size (default 512)", default=512)
-    parser.add_argument("-RLRpat", "--RLR_patience", type=int, help="Patience parameter for ReduceLROnPlateau callback (default 5)", default=5)
-    parser.add_argument("-ESpat", "--ES_patience", type=int, help="Patience parameter for EarlyStopping callback (default 10)", default=10)
+    parser.add_argument("-bs", "--batch_size", type=int, help="Batch Size (default 512)", default=256)
+    parser.add_argument("-RLRpat", "--RLR_patience", type=int, help="Patience parameter for ReduceLROnPlateau callback (default 5)", default=3)
+    parser.add_argument("-ESpat", "--ES_patience", type=int, help="Patience parameter for EarlyStopping callback (default 10)", default=5)
     parser.add_argument("-RLRfact", "--RLR_factor", type=float, help="Factor to reduce lr for ReduceLROnPlateau (default 0.5)", default=0.5)
     parser.add_argument("-flag", "--flag", type=str, help="Flag for savefile name", default="")
  
@@ -97,6 +97,10 @@ def main():
     flag = options.flag
     
     X_train, Y_train, X_val, Y_val, _, _, scaler_e, scaler_x, scaler_y = utils.process_data(train_path, val_path, val_path) 
+
+    print("Finished loading data:")
+    print(f"X_train shape: {X_train.shape}")
+    print(f"Y_train shape: {Y_train.shape}")
 
     model, hist = train_pfn(X_train, Y_train, X_val, Y_val,
                              depth, width, epochs,
@@ -120,7 +124,7 @@ def main():
     with open(f"{MODEL_DIR}/{MODEL_NAME}/train_history.json", "w") as fout:
         json.dump(full_hist, fout)
 
-    model_save_path = f"{MODEL_DIR}/{MODEL_NAME}"
+    model_save_path = f"{MODEL_DIR}/{MODEL_NAME}/model.keras"
     print(f"Saving model to {model_save_path}...")
     model.save(model_save_path)
 

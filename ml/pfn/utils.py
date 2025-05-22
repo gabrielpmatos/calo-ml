@@ -56,36 +56,21 @@ def save_training_results(epoch, loss, loss_val, arch_dir, model_name):
 
 def load_cells(file_path, features_to_exclude=None):
     """
-    Load cell data from an HDF5 file into a 3D array format.
-    
-    Parameters:
-    -----------
-    file_path : str
-        Path to the HDF5 file
-    features_to_exclude : list, optional
-        List of feature names to exclude from the data
-        
-    Returns:
-    --------
-    X : numpy.ndarray
-        3D feature array with shape (samples, cells, channels)
-        where channels are [energy, x_position, y_position]
-    Y : numpy.ndarray
-        Target vector (1 for signal, 0 for background)
-    features : list
-        List of feature names
+    Load individual calorimeter cell data from HDF5 file.
+    Uses cell_e, cell_x, cell_y, cell_l as the 4 features per cell.
     """
     if features_to_exclude is None:
-        features_to_exclude = ['event_number', 'truth_label']
+        features_to_exclude = []
     
     with h5py.File(file_path, "r") as f:
-        jets = f['jets']
+        consts = f['consts']
+        jets = f['jets']  # For truth labels
         
-        # Identify which fields correspond to energy, x, and y positions
-        energy_field = 'particle_e'
-        x_position_field = 'barycenter_x'  # or 'barycenter_x'
-        y_position_field = 'barycenter_y'  # or 'barycenter_y'
+        cell_features = ['cell_e', 'cell_x_sub_barycenter', 'cell_y_sub_barycenter', 'cell_l']
         
+        selected_features = [feat for feat in cell_features if feat not in features_to_exclude]
+        
+        # Get truth labels from jets dataset
         truth_labels = jets['truth_label'][:]
         signal_mask = truth_labels == 1
         background_mask = truth_labels == 0
@@ -97,31 +82,20 @@ def load_cells(file_path, features_to_exclude=None):
         signal_indices = np.where(signal_mask)[0]
         background_indices = np.where(background_mask)[0]
         
-        features = [f for f in jets.dtype.names 
-                   if f not in features_to_exclude 
-                   and f not in [energy_field, x_position_field, y_position_field]]
+        # Structure: (events, max_cells, n_features)
+        n_events, max_cells = consts['cell_e'].shape
+        n_features = len(selected_features)
         
-        print(f"features: {features}")
-        X = np.zeros((total_count, len(features) + 1, 3))
+        X = np.zeros((total_count, max_cells, n_features))
         
-        X[:signal_count, 0, 0] = jets[energy_field][:][signal_indices]
-        X[:signal_count, 0, 1] = jets[x_position_field][:][signal_indices]
-        X[:signal_count, 0, 2] = jets[y_position_field][:][signal_indices]
+        for i, feat in enumerate(selected_features):
+            X[:signal_count, :, i] = consts[feat][:][signal_indices]
+            X[signal_count:, :, i] = consts[feat][:][background_indices]
         
-        X[signal_count:, 0, 0] = jets[energy_field][:][background_indices]
-        X[signal_count:, 0, 1] = jets[x_position_field][:][background_indices]
-        X[signal_count:, 0, 2] = jets[y_position_field][:][background_indices]
-        
-        # Fill in the remaining features (if needed)
-        for i, feat in enumerate(features, start=1):
-            X[:signal_count, i, 0] = jets[feat][:][signal_indices]
-            X[signal_count:, i, 0] = jets[feat][:][background_indices]
-        
-        # Create target labels
         Y = np.zeros(total_count)
         Y[:signal_count] = 1.0
         
-    return X, Y, features
+    return X, Y, selected_features
 
 def load_mass_split_shower_shapes(signal_path, background_path, mass_splitting=0.05, exclude_columns=[]):
     signal_f = uproot.open(signal_path)
@@ -195,7 +169,7 @@ def process_data(train_path, val_path, test_path):
     )
     """
 
-    X_train, Y_train, _ = load_cells(train_path)
+    X_train, Y_train, features = load_cells(train_path)
     X_val, Y_val, _ = load_cells(val_path)
     X_test, Y_test, _ = load_cells(test_path)
 
