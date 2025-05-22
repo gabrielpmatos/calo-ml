@@ -3,7 +3,6 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
-import h5py
 from torch.utils.data import DataLoader
 import os
 from collections import Counter
@@ -13,6 +12,7 @@ from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+from rocCurveAnalysis import get_predictions_with_mass
 
 # Import dataset
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
@@ -54,39 +54,6 @@ def load_model(config, device):
     model.to(device)
     model.eval()
     return model
-
-
-def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
-    """Get model predictions along with mass information"""
-    model.eval()
-    all_scores = []
-    all_labels = []
-    all_indices = []
-
-    with torch.no_grad():
-        for i, (data, labels) in enumerate(test_loader):
-            batch_size = data.shape[0]
-            batch_indices = list(range(i * batch_size, min((i + 1) * batch_size, len(test_loader.dataset))))
-
-            data = data.to(device)
-            outputs = model(data)
-
-            batch_scores = outputs.cpu().numpy().flatten()
-            batch_labels = labels.cpu().numpy().flatten()
-
-            all_scores.extend(batch_scores)
-            all_labels.extend(batch_labels)
-            all_indices.extend(batch_indices)
-
-            if i % 100 == 0:
-                print(f"    Processed {i}/{len(test_loader)} batches")
-
-    # Get mass information
-    with h5py.File(raw_h5_path, "r") as h5_file:
-        mass_data = h5_file["jets"]["particle_mass"][:]
-        masses = mass_data[all_indices]
-
-    return np.array(all_scores), np.array(all_labels), masses
 
 
 def analyze_mass_distribution(masses, labels):
@@ -395,7 +362,7 @@ def main():
         model = load_model(config, device)
 
         # Get predictions with mass
-        scores, labels, masses = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+        scores, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
 
         # Print summary statistics
         alp_mask = labels == 1
