@@ -3,7 +3,6 @@ import torch
 import h5py
 from torch.utils.data import DataLoader
 from sklearn.metrics import roc_curve, auc
-import matplotlib.pyplot as plt
 
 # Import your existing components
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
@@ -76,20 +75,6 @@ def plot_roc_curve(labels, predictions, save_path="cnn_roc_curve.png"):
     """Create ROC curve - following grad student's pattern"""
     fpr, tpr, _ = roc_curve(labels, predictions)
     roc_auc = auc(fpr, tpr)
-
-    plt.figure(figsize=(6, 5))
-    plt.plot(fpr, tpr, color="blue", lw=2, label=f"ROC curve (AUC = {roc_auc:.3f})")
-    plt.plot([0, 1], [0, 1], color="gray", lw=1, linestyle="--", label="Random")
-    plt.xlim([0.0, 1.0])
-    plt.ylim([0.0, 1.05])
-    plt.xlabel("False Positive Rate")
-    plt.ylabel("True Positive Rate")
-    plt.title("CNN ROC Curve")
-    plt.legend(loc="lower right")
-    plt.grid(True)
-    plt.tight_layout()
-    plt.savefig(save_path)
-    plt.show()
 
     return roc_auc
 
