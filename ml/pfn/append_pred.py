@@ -3,7 +3,6 @@ import numpy as np
 import tensorflow as tf
 from utils import load_cells, apply_scaling, load_scaler
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # Force CPU usage
 
 
 def add_predictions_to_hdf5(test_file_path, model_path, output_file_path, scalers_path):
@@ -62,7 +61,7 @@ def add_predictions_to_hdf5(test_file_path, model_path, output_file_path, scaler
 
 # Usage example:
 if __name__ == "__main__":
-    model_name = "LATEST_depth6_width256_epochs1_lr0.0002_bs256_RLRpat3_ESpat5_RLRfact0.5" 
+    model_name = "LATEST_depth6_width256_epochs100_lr0.0002_bs256_RLRpat3_ESpat5_RLRfact0.5" 
     test_file = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TEST.h5"
     output_file = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TEST_PRED.h5"
     
