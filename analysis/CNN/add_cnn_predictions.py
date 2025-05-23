@@ -43,9 +43,10 @@ def save_predictions(hdf5_path, predictions):
     """Save predictions to HDF5 file - following grad student's pattern"""
     with h5py.File(hdf5_path, "r+") as f:
         if "cnn_prediction" in f["jets"].dtype.names:
-            print("CNN predictions already exist in dataset")
-            # Would need to rebuild dataset - for now just print warning
-            print("Warning: Cannot easily overwrite existing field in structured array")
+            print("CNN predictions already exist in dataset, gonna overwrite")
+            f["jets"]["cnn_prediction"] = predictions.astype(np.float32)
+            print("CNN predictions overrrided successfully!")
+
         else:
             print("Adding cnn_prediction field to jets dataset")
             # Read existing data

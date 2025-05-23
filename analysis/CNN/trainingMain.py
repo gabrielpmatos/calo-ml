@@ -28,7 +28,7 @@ VAL_PATH = MAIN_PATH + "/preprocessed/val_data_metadata.json"
 os.makedirs("output", exist_ok=True)
 
 
-def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", starting_epoch=0):
+def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", starting_epoch=0, learning_rate=0.001):
     """
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
@@ -38,7 +38,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
 
     # model = model.to(device)
     criterion = nn.BCELoss()
-    optimizer = torch.optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-5)
+    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-5)
     scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
 
     # For tracking metrics
@@ -247,6 +247,13 @@ def main():
     parser.add_argument(
         "--continue-training", action="store_true", help="Continue training from a previously saved model"
     )
+    parser.add_argument(
+        "--learning-rate",
+        "--lr",
+        type=float,
+        default=0.001,
+        help="Learning rate for training (default: 0.001, use 0.0001 for fine-tuning)",
+    )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
     parser.add_argument("--epochs", type=int, default=20, help="Number of epochs to train (default: 10)")
     parser.add_argument(
@@ -325,7 +332,13 @@ def main():
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
     trained_model, history = train_model(
-        model, train_loader, val_loader, n_epochs=args.epochs, device=device, starting_epoch=starting_epoch
+        model,
+        train_loader,
+        val_loader,
+        n_epochs=args.epochs,
+        device=device,
+        starting_epoch=starting_epoch,
+        learning_rate=args.learning_rate,
     )
 
     # Only load test dataset after training
