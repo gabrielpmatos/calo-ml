@@ -6,9 +6,9 @@ tags:
 
 
 > [!Todo]
-> - [ ] Convert to HDF5 source (medium)
- >- [ ] Figure out why tf we're not improving (HARD), see below and [Feb 14 Group meeting](../../../Feb%2014%20Group%20meeting.md)
-> - [ ] ~~Move from $\pi^{0}$ data to ALPs data (HDF5 incl.) MEDIUM~~
+> - [x] Convert to HDF5 source (medium)
+ >- [x] Figure out why tf we're not improving (HARD), see below and [Feb 14 Group meeting](../../../Feb%2014%20Group%20meeting.md)
+> - [x] ~~Move from $\pi^{0}$ data to ALPs data (HDF5 incl.) MEDIUM~~
 > - [ ] Annotate for hyper-parameter tuning MEDIUM
 
 
@@ -380,7 +380,7 @@ Medical point cloud data thus far has been the most helpful cause it's both 3D, 
 ELECTRO HW AND DISCRETE NOOO ~ 3hrs
 
 ***
-# Iteration 4
+## Iteration 4
 
 
 - We expect better performance on $\pi^{0}$ than we do on the ALPS because $\pi^{0}$ data is more spread out and distinct
@@ -487,7 +487,7 @@ Okay yeah layers 4,5,6 seem totally useless! We had early stopping triggered at 
 
 To remove the influence of those layers I just replaced them with the zero tensor, I need to check if that's a valid way to do that. I did that because I already spent the time pre-calculating the tensors of the entire dataset. While I could have recalculated them and then fixed the new model to match the shapes, it was just faster to slightly modify my existing model without those layers at all. This makes sense, since those layers are *actually* mostly zero. Replacing their result with a zero tensor would essentially do nothing. That's just with the multistream version of the model though. Anything else remains to be seen
 
-# Iteration 5
+## Iteration 5: Multiarch Testing
 
 All models were trained for a target of 20 epochs (though some hit an early stopping trigger)
 I ran the following models now with the known arch style
@@ -531,13 +531,14 @@ Distribution by mass, and distribution by ROC mass
 | ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.28.25.excalidraw\|center]] |
 | ------------------------------------------------------------------------------------------------------- |
 | ROC Score by mass                                                                                       |
-
+### Group performance further analysis
 I think in terms of more rigorous analysis I'd want to
 - Test each model on an arbitrary amount of noise, and plot to see which does better
 - Standardize confusion matrices
 - Maybe look at the activation pattern? I'm not sure it'll be visually helpful but who knows
-- Maybe ennsable testing, I know that mixture of experts is popular nowadays for LLMs
+- Maybe ensemble testing, I know that mixture of experts is popular nowadays for LLMs
 
+Below are the results:
 
 Noise level is normally 40MeV
 

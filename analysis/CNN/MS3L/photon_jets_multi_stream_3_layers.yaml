@@ -1,0 +1,63 @@
+name: photon_jets_multi_stream_3_layers
+archive_dir: ./MS3L
+
+model:
+  name: MultiStreamCNN_3Layers
+  architecture: multi_stream_limited
+  input_shape: [6, 32, 32]
+
+  layer_streams:
+    layer1:
+      filters: 16
+      kernel_size: 3
+      padding: 1
+    layer2:
+      filters: 16
+      kernel_size: 5
+      padding: 2
+    layer3:
+      filters: 16
+      kernel_size: 7
+      padding: 3
+    # Layers 4-6 replaced with zero tensors
+    layer4:
+      filters: 16
+      zero_output: true
+    layer5:
+      filters: 8
+      zero_output: true
+    layer6:
+      filters: 4
+      zero_output: true
+
+  cross_connections:
+    layer1_to_2:
+      type: negative
+      weight: -0.2
+
+  merged_conv:
+    input_channels: 76
+    output_channels: 128
+    kernel_size: 3
+
+  fc_layers: [256, 64, 1]
+  dropout: [0.1, 0.15, 0.2, 0.3]
+
+data:
+  train_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_TRAIN.h5
+  val_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_VAL.h5
+  test_file: /data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5
+
+  preprocessing:
+    normalization: cluster
+    grid_size: 32
+    layers_used: [0, 1, 2]  # Only first 3 layers meaningful
+
+  batch_size: 32
+
+trainer:
+  n_epochs: 20
+  learning_rate: 1e-3
+  optimizer: adam
+  weight_decay: 1e-5
+  accelerator: cuda
