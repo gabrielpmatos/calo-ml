@@ -12,7 +12,7 @@ import pandas as pd
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
 
 # from CNNs.multiS3Layers import CalorimeterCNN
-from CNNs.singleStreams import CalorimeterCNN
+from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 

@@ -6,7 +6,7 @@ from sklearn.metrics import roc_curve, auc
 
 # Import your existing components
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.singleStreams import CalorimeterCNN
+from CNNs.multiS3Layers import CalorimeterCNN
 
 
 def load_cnn_model(model_path, device):
