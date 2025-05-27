@@ -15,7 +15,7 @@ dependencies:
   - scipy 
   - matplotlib
   - numba
-  - h5py==3.10.0
+  - h5py ==3.10.0
 
   # Jupyter notebook
   - ipython
