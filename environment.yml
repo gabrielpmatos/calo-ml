@@ -15,7 +15,7 @@ dependencies:
   - scipy 
   - matplotlib
   - numba
-  - h5py
+  - h5py==3.10.0
 
   # Jupyter notebook
   - ipython
@@ -28,7 +28,7 @@ dependencies:
   # Machine learning
   - scikit-learn
   - xgboost
-  - tensorflow
+  - tensorflow==2.17.1
   - pytorch
 
   # Linting

@@ -23,10 +23,17 @@ Training the machine learning models requires an environment set up with XGBoost
 conda env create -p /path/to/envs/photon-jets -f environment.yml
 ```
 
-To install a working version of SALT, you should run `git submodule init` followed by `git submodule update` on the top level of this directory to clone our [fork](https://gitlab.cern.ch/lepton-jets/salt) of the SALT code with the `photon-jets-gnn` branch. Then to install, after creating and activating the conda environment do: 
+To install a working version of SALT, go to the top level of this directory and run
 
 ```
-cd salt
+git submodule init
+git submodule update
+cd analysis/salt
+git checkout photon-jets-gnn
+``` 
+to clone our [fork](https://gitlab.cern.ch/lepton-jets/salt) of the SALT code with the `photon-jets-gnn` branch. Then to install, in the `analysis/salt` directory after creating and activating the conda environment, do: 
+
+```
 python -m pip install -e .
 ```
 
@@ -37,13 +44,19 @@ If you plan to run the trainings in any of the machines listed above, you can al
 
 ```
 # Nevis
-TBD
+/nevis/katya01/data/users/mbressan/.conda/envs/photon-jets
 
 # UChicago Tier3
 TBD
 
 # LXPLUS
 TBD
+```
+
+You can create a symlink/alias in your own conda environments with 
+
+```
+conda create --name photon-jets-shared --clone /path/to/public/conda/envs/photon-jets
 ```
 
 ## Architectures

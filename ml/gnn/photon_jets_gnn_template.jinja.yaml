@@ -59,7 +59,7 @@ model:
               init_args:
                 name: alp_mass_regression
                 input_name: jets
-                targets: particle_mass 
+                targets: particle_m
                 loss: L1Loss
                 dense_config:
                   input_size: *out_dim
@@ -95,10 +95,10 @@ data:
       - cell_y
       - cell_l
 
-  train_file: /nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/{{ mass_sel|default("") }}single_photon_alp_gnn_TRAIN.h5
-  val_file: /nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/{{ mass_sel|default("") }}single_photon_alp_gnn_VAL.h5
-  norm_dict: /nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/norm_dict.yaml
-  class_dict: /nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_class_dict.yaml
 
   batch_size: {{ batch_size|default(256) }}
   num_workers: {{ num_workers|default(2) }}

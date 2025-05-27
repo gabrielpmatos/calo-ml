@@ -79,10 +79,10 @@ data:
       - cell_y
       - cell_l
 
-  train_file: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_TRAIN.h5
-  val_file: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_VAL.h5
-  norm_dict: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_norm_dict.yaml
-  class_dict: /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_class_dict.yaml
 
   batch_size: 64
   num_workers: 2
@@ -90,5 +90,5 @@ data:
 trainer:
   max_epochs: 100
   accelerator: gpu
-  devices: 1
+  devices: 2
   precision: 32
