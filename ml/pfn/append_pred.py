@@ -59,7 +59,6 @@ def add_predictions_to_hdf5(test_file_path, model_path, output_file_path, scaler
     print(f"Saved predictions to: {output_file_path}")
     return predictions
 
-# Usage example:
 if __name__ == "__main__":
     model_name = "LATEST_depth6_width256_epochs100_lr0.0002_bs256_RLRpat3_ESpat5_RLRfact0.5" 
     test_file = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TEST.h5"

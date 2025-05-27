@@ -17,30 +17,6 @@ def write_configs():
     configs = []
 
     configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none'})
-    '''
-    configs.append({"name": "xxxtiny", "num_encoder_layers":1 , "classification_hidden_layers" : [1], "regression_hidden_layers" : [1], "dense_hidden_layers" : [1], "input_vars": "some"})
-    configs.append({"name": "smallonehead", "num_heads":1, "num_encoder_layers":1 , "classification_hidden_layers" : [2], "regression_hidden_layers" : [2], "dense_hidden_layers" : [2], "input_vars": "some"})
-    configs.append({"name": "smalltwohead", "num_heads":2, "num_encoder_layers":1 , "classification_hidden_layers" : [2], "regression_hidden_layers" : [2], "dense_hidden_layers" : [2], "input_vars": "some"})
-    configs.append({"name": "twohead",  "num_heads":2, "max_lr":1e-3, "input_vars": "some"})
-    configs.append({"name": "onehead",  "num_heads":1, "max_lr":1e-3, "input_vars": "some"})
-
-    
-    configs.append({"name": "bad",  "num_heads":1, "max_lr":0.1, "input_vars": "some"})
-    configs.append({"name": "xxtiny", "num_encoder_layers":1 , "classification_hidden_layers" : [2], "regression_hidden_layers" : [2], "dense_hidden_layers" : [2], "input_vars": "some"})
-    
-    configs.append({"name": "tiny", "classification_hidden_layers" : [3], "input_vars": "some"})
-    configs.append({"name": "xtiny", "classification_hidden_layers" : [1], "input_vars": "some"})
-
-    configs.append({"name": "small3D", "classification_hidden_layers" : [16,16,16]})
-    configs.append({"name": "medium3D", "classification_hidden_layers" : [32,32,32]})
-    configs.append({"name": "large3D", "classification_hidden_layers" : [64,64,64]})
-
-    configs.append({"name": "small", "classification_hidden_layers" : [16]})
-    configs.append({"name": "medium", "classification_hidden_layers" : [32]})
-    configs.append({"name": "large", "classification_hidden_layers" : [64]})
-
-    configs.append({"name": "increasing", "classification_hidden_layers" : [16,32,64]})
-    configs.append({"name": "decreasing", "classification_hidden_layers" : [64,32,16]})'''
 
     configs_dir = "configs"
     env = jinja2.Environment(loader=jinja2.FileSystemLoader("."))
@@ -83,7 +59,6 @@ def backup_json(config):
 def write_salt_test(configs, data_test_file_, excluded = [""]):
 
     with open("run_salt_test.sh" , "w") as f:
-        f.write("conda activate salt\n")
         for config in configs:
             if config not in excluded:
                 f.write(f"salt test --config /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/analysis/gnn/{config}/config_local.yaml --data.test_file {data_test_file} --force\n")
@@ -504,7 +479,6 @@ def make_plots(configs, excluded=[""]):
             gammas = jets[jets["truth_label"] == 0]
             
             plot_roc_by_mass(alps, gammas, config)
-            continue
             plot_roc(jets, config)
             plot_score(alps, gammas, config)
             plot_significance_by_mass(alps, gammas, config)
@@ -523,11 +497,6 @@ if __name__ == "__main__":
     configs = []
     #configs += glob.glob("logs/photon_jets_gnn_new_*")
     #excluded = ["photon_jets_gnn_condor_test_20250204-T202419"]
-    #configs = glob.glob("logs/photon_jets_gnn_optuna_trial_lo_35_*")
-    #configs += glob.glob("logs/photon_jets_gnn_optuna_trial_hi_35_*")
-    #configs += glob.glob("logs/photon_jets_gnn_optuna_trial_lolo_12_*")
-    #configs += glob.glob("logs/photon_jets_gnn_optuna_trial_hihi_28_*")
-    #configs = ["logs/photon_jets_gnn_optuna_trial_lo_2_20250311-T045523","logs/photon_jets_gnn_optuna_trial_hi_15_20250314-T091340","logs/photon_jets_gnn_optuna_trial_lolo_12_20250314-T215424","logs/photon_jets_gnn_optuna_trial_hihi_12_20250315-T215902"]
 
     mass_varn = "particle_m"
     
@@ -535,18 +504,7 @@ if __name__ == "__main__":
     masses = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
     data_test_file = "/nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_TEST.h5"
-    
-    #configs += glob.glob("logs/photon_jets_gnn_new_*20250502-*") 
-    #masses = [0.05, 0.1, 0.15, 0.2, 0.25, 0.5, 1.0, 1.5, 2, 2.5]
-    #continuous_masses = True   
-    #data_test_file = "/nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/alp_gamma_50_100_GeV_TEST.h5"
 
-    #configs += glob.glob("logs/photon_jets_gnn_optimal_*")
-    #masses = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1]
-    #continuous_masses = False
-    #data_test_file = "/nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/samples/hdf5/single_photon_alp_gnn_TEST.h5"
-
-    print('configs:',configs)
     if args.write_configs:
         write_configs()
     if args.plot_training_metrics:
