@@ -4,3 +4,4 @@
 [submodule "analysis/salt"]
 	path = analysis/salt
 	url = https://gitlab.cern.ch/lepton-jets/salt.git
+	branch = photon-jets-gnn
