@@ -8,8 +8,8 @@ import os
 from collections import Counter
 
 # Import model architectures exactly as specified
-from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
+from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from rocCurveAnalysis import get_predictions_with_mass
 
 # Import dataset
@@ -22,26 +22,26 @@ os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions
 MODEL_CONFIGS = {
-    "MSAL": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/MSAL/best_model.pth",
-        "model_class": MultiStreamCNN,
-        "name": "Multi-Stream All Layers",
-    },
-    # "MS3L": {
-    #     "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
-    #     "model_class": MultiStreamThreeLayers,
-    #     "name": "Multi-Stream 3 Layers",
+    # "MSAL": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNN/MSAL/best_model.pth",
+    #     "model_class": MultiStreamCNN,
+    #     "name": "Multi-Stream All Layers",
     # },
-    # "SSAL": {
-    #     "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
-    #     "model_class": SingleStreamCNN,
-    #     "name": "Single-Stream All Layers",
-    # },
-    "SS3L": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
-        "model_class": SingleStreamCNN_FirstThreeLayers,
-        "name": "Single-Stream 3 Layers",
+    "MS3L": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
+        "model_class": MultiStreamThreeLayers,
+        "name": "Multi-Stream 3 Layers",
     },
+    "SSAL": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
+        "model_class": SingleStreamCNN,
+        "name": "Single-Stream All Layers",
+    },
+    # "SS3L": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
+    #     "model_class": SingleStreamCNN_FirstThreeLayers,
+    #     "name": "Single-Stream 3 Layers",
+    # },
 }
 
 
