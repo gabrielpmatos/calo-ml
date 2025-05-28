@@ -17,7 +17,7 @@ from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Set paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
-PLOT_DIR = "score_mass_heatmaps"
+PLOT_DIR = "/output/score_mass_heatmaps"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions

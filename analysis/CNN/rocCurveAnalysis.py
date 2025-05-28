@@ -11,7 +11,7 @@ from CNNs.multiS3Layers import CalorimeterCNN
 
 # paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
-MODEL_PATH = "./output/final_model.pth"
+MODEL_PATH = "./oldDataModels/MS3L/final_model.pth"
 
 
 def load_model(model_path, device):

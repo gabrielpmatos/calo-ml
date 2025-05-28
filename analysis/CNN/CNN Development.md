@@ -579,6 +579,18 @@ The AuC works off of relative score differences, while accuracy works off of the
 
 Why though is still a mystery, but it seems like they are at least pulling from different features.
 
+## Retraining on Gabe's second generation Data
+![[../../../../../../Supplemental Files/images/CNN Development 2025-05-28 15.45.01.excalidraw]]
+Above are the mass distributions for SSAL and MS3L. Their respective ROCs are .71 and .70 which are very poor. It seems like since the models are heavier on the lower masses, the features the CNN is recognizing over the larger mass range are just too subtle for lower masses. When gpu1 went down my extra training reset, but with Gabe's new data I was thinking of doubling the training time to see if there was a performance change. I was reading about some methods to better analyze CNN performance through interpretting activation layers, but was unsure about it so TBD
+
+SSAL does seem to be using the same features though, because look at the mass shape
+![[../../../../../../Supplemental Files/images/CNN Development 2025-05-28 15.48.12.excalidraw]]
+Just as a sanity check, I might check the RoC performance of the old models on the new data and just see how they look
+
+
+I'd want the RoC, and then the mass distributions. I'd want to save everything to new folders
+To do that I need to run cnnScoreDistribution, and rocCurveAnalysis on both models for the training data and have that saved to folders. I probably want to add command line options to specify the models, which means it might be faster to make a wrapper file for this.
+For rocCurveAnalysis it'll be faster to just manually change the filename
 ## Condor
 
 Find repo with condor data
