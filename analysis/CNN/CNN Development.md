@@ -580,17 +580,73 @@ The AuC works off of relative score differences, while accuracy works off of the
 Why though is still a mystery, but it seems like they are at least pulling from different features.
 
 ## Retraining on Gabe's second generation Data
+I'm going to train my two highest performant models over 20 epochs (i might want to double training time), and see their results. No other code change.
+SSAL AuC: .70
+MS3L AuC
+
+| Model | AuC | Epochs |
+| ----- | --- | ------ |
+| SSAL  | .71 | 20     |
+| MS3L  | .70 | 20     |
+
+
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-05-28 15.45.01.excalidraw]]
-Above are the mass distributions for SSAL and MS3L. Their respective ROCs are .71 and .70 which are very poor. It seems like since the models are heavier on the lower masses, the features the CNN is recognizing over the larger mass range are just too subtle for lower masses. When gpu1 went down my extra training reset, but with Gabe's new data I was thinking of doubling the training time to see if there was a performance change. I was reading about some methods to better analyze CNN performance through interpretting activation layers, but was unsure about it so TBD
+Above are the mass distributions for SSAL and MS3L. Their respective ROCs are .71 and .70 which are very poor. It seems like since the models are heavier on the lower masses, the features the CNN is recognizing over the larger mass range are just too subtle for lower masses.
+We want a model which can handle all masses cumulatively.
+
+> [!Tip] Is there a possible way to make an ensamble system, where I train custom models on each troublesome mass range, and then use a collection of their reports to classify? I wonder how that system would compare. I'd then use that system to blind label data again and see if it performs any differently
+
+
+
+When gpu1 went down my extra training reset, but with Gabe's new data I was thinking of doubling the training time to see if there was a performance change. I was reading about some methods to better analyze CNN performance through interpreting activation layers, but was unsure about it so TBD
 
 SSAL does seem to be using the same features though, because look at the mass shape
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-05-28 15.48.12.excalidraw]]
-Just as a sanity check, I might check the RoC performance of the old models on the new data and just see how they look
+Both instances of the SSAL on their loser mass range, have a splitting in their first mode. Plus even with the larger mass range, the ratio of when classification is actually good is about the same. That's so interesting.
 
+
+### ROC Data on old models
+Just as a sanity check, I might check the RoC performance of the old models on the new data and just see how they look
 
 I'd want the RoC, and then the mass distributions. I'd want to save everything to new folders
 To do that I need to run cnnScoreDistribution, and rocCurveAnalysis on both models for the training data and have that saved to folders. I probably want to add command line options to specify the models, which means it might be faster to make a wrapper file for this.
 For rocCurveAnalysis it'll be faster to just manually change the filename
+
+Okay I just changed filenames it *was* faster. By the looks of it, I'm not getting much meaningful insight. The ROC is shit(max .6 for SS, .68 for MS), that's basically all this gives me. It does seem to suggest that MS is grabbing some feature that SS isn't since it's generalizing better.
+For now, that's what is going to support my claim that **the MS models generalize better.**
+MS3L
+**Overall AUC = 0.57**
+
+| Bin | Mass Range (GeV)  | ALPs Count | AUC   |
+| --- | ----------------- | ---------- | ----- |
+| 1   | -0.0000 to 0.0431 | 10517      | 0.533 |
+| 2   | 0.0431 to 0.0750  | 10516      | 0.535 |
+| 3   | 0.0750 to 0.1200  | 10517      | 0.535 |
+| 4   | 0.1200 to 0.2000  | 10516      | 0.536 |
+| 5   | 0.2000 to 0.3126  | 10517      | 0.541 |
+| 6   | 0.3126 to 0.4863  | 10516      | 0.549 |
+| 7   | 0.4863 to 1.4662  | 10517      | 0.607 |
+| 8   | 1.4662 to 2.5000  | 10517      | 0.688 |
+SSAL
+**Overall AUC = 0.52**
+
+| Bin | Mass Range (GeV)  | ALPs Count | AUC   |
+| --- | ----------------- | ---------- | ----- |
+| 1   | -0.0000 to 0.0431 | 10517      | 0.494 |
+| 2   | 0.0431 to 0.0750  | 10516      | 0.496 |
+| 3   | 0.0750 to 0.1200  | 10517      | 0.498 |
+| 4   | 0.1200 to 0.2000  | 10516      | 0.498 |
+| 5   | 0.2000 to 0.3126  | 10517      | 0.499 |
+| 6   | 0.3126 to 0.4863  | 10516      | 0.513 |
+| 7   | 0.4863 to 1.4662  | 10517      | 0.546 |
+| 8   | 1.4662 to 2.5000  | 10517      | .606  |
+**the features learned from center-only collisions don't transfer to anywhere-on-surface collisions**.
+
+### Possible other steps
+If I want to pursue the router method, to see if it has water I first need to train specialist networks concurrent to each other. Than ontop of that I need to train a router network. If those all work out I'll flush out the meat.
+## Gabe New Data
+
+First I need to be on lxplus regardless since gpu1 is down
 ## Condor
 
 Find repo with condor data

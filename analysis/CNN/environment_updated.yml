@@ -1,4 +1,4 @@
-name: /code/azamer/conda/lepton-jets
+name: lepton-jets
 channels:
   - conda-forge
   - defaults
