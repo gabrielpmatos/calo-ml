@@ -9,6 +9,8 @@ from collections import Counter
 
 # Import model architectures exactly as specified
 from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
+from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
+from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
 from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from rocCurveAnalysis import get_predictions_with_mass
 
@@ -17,31 +19,31 @@ from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Set paths
 TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
-PLOT_DIR = "/output/score_mass_heatmaps"
+PLOT_DIR = "./output/score_mass_heatmaps"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions
 MODEL_CONFIGS = {
-    # "MSAL": {
-    #     "path": "/code/azamer/calo-ml/analysis/CNN/MSAL/best_model.pth",
-    #     "model_class": MultiStreamCNN,
-    #     "name": "Multi-Stream All Layers",
-    # },
+    "MSAL": {
+        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/MSAL/best_model.pth",
+        "model_class": MultiStreamCNN,
+        "name": "Multi-Stream All Layers",
+    },
     "MS3L": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
+        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/MS3L/best_model.pth",
         "model_class": MultiStreamThreeLayers,
         "name": "Multi-Stream 3 Layers",
     },
     "SSAL": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
+        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/SSAL/best_model.pth",
         "model_class": SingleStreamCNN,
         "name": "Single-Stream All Layers",
     },
-    # "SS3L": {
-    #     "path": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
-    #     "model_class": SingleStreamCNN_FirstThreeLayers,
-    #     "name": "Single-Stream 3 Layers",
-    # },
+    "SS3L": {
+        "path": "/code/azamer/calo-ml/analysis/CNNoldDataModels/SS3L/best_model.pth",
+        "model_class": SingleStreamCNN_FirstThreeLayers,
+        "name": "Single-Stream 3 Layers",
+    },
 }
 
 
