@@ -49,6 +49,26 @@ def write_norm_dict(jets, consts, out_prefix):
     with open(f'{out_prefix}_norm_dict.yaml', 'w') as outfile:
         yaml.dump(norm_dict, outfile)
 
+def select_alps(jets, particle_e=(0, np.inf), particle_m=(0, np.inf)):
+    # Event pick the right ALP events
+    index = np.arange(0, jets.shape[0])
+
+    #alps = jets[jets["truth_label"] == 1]
+    alp_mask = (
+        ((jets["particle_e"] > particle_e[0]) & (jets["particle_e"] < particle_e[1])) &
+        ((jets["particle_m"] > particle_m[0]) & (jets["particle_m"] < particle_m[1])) &
+        (jets["truth_label"] == 1)
+    ).flatten()
+
+    # Event pick gammas to match ALP statistics
+    n_alp_events = np.sum(alp_mask)
+    gamma_indices = np.where((jets["particle_e"] > particle_e[0]) & (jets["particle_e"] < particle_e[1]) & (jets["truth_label"] == 0))[0]
+    sampled_gamma_indices = np.random.choice(gamma_indices, n_alp_events, replace=False)
+    gamma_mask = np.zeros(index.shape, dtype=bool)
+    gamma_mask[sampled_gamma_indices] = True
+
+    return (alp_mask | gamma_mask)
+
 def main(infile, out_prefix):
 
     # Load HDF5 data
@@ -63,6 +83,10 @@ def main(infile, out_prefix):
 
     valid_jets = jets[valid_mask]
     valid_consts = consts[valid_mask]
+
+    #selection_mask = select_alps(valid_jets, particle_e=(0, 150), particle_m=(0, 0.25))
+    #valid_jets = valid_jets[selection_mask]
+    #valid_consts = valid_consts[selection_mask]
 
     write_class_dict(valid_jets, out_prefix)
     # This should only normalize to the training set, but shouldn't be a huge deal...

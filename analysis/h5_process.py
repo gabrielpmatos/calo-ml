@@ -12,7 +12,7 @@ from pathlib import Path
 max_e_cell_attrs = ["e", "x", "y"]
 barycenter_attrs = ["x", "y"]
 cell_attrs = ["e", "x", "y", "l"]
-particle_attrs = ["e", "m", "pz"]
+particle_attrs = ["e", "m", "pz", "x", "y"]
 
 # Function to append data to an HDF5 file
 def append_to_hdf5(file_path, dataset_name, new_data):
@@ -59,7 +59,7 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_ma
     out_jets["Cal_e"] = np.asarray(ak.fill_none(clusters.Cal_e, np.nan))
 
     # Get all shower shape variables
-    for shower_shape in shower_shapes:
+    for shower_shape in shower_shapes + ["eta_mod_calo1", "phi_mod_calo1", "layer_depth_weighted"]:
         values = getattr(clusters, shower_shape)()
         out_jets[shower_shape] = np.asarray(ak.fill_none(values, np.nan))
 

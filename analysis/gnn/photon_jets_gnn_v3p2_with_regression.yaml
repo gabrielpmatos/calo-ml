@@ -1,0 +1,96 @@
+name: pj_gnn_regr_v3p2
+
+model:
+  lrs_config:
+    initial: 1e-7
+    max: 5e-4
+    end: 1e-5
+    pct_start: 0.01
+    weight_decay: 1e-5
+
+  model:
+    class_path: salt.models.SaltModel
+    init_args:
+      init_nets:
+        - input_name: consts
+          dense_config:
+            input_size: 9
+            output_size: &embed_dim 32
+            hidden_layers: [32]
+            activation: &activation SiLU
+
+      encoder:
+        class_path: salt.models.TransformerEncoder
+        init_args:
+          embed_dim: *embed_dim
+          num_layers: 2
+          out_dim: &out_dim 32
+          mha_config:
+            num_heads: 4
+            attention: { class_path: salt.models.ScaledDotProductAttention }
+          dense_config:
+            activation: *activation
+
+      pool_net:
+        class_path: salt.models.GlobalAttentionPooling
+        init_args: { input_size: *embed_dim }
+
+      tasks:
+        class_path: torch.nn.ModuleList
+        init_args:
+          modules:
+            - class_path: salt.models.ClassificationTask
+              init_args:
+                name: jets_classification
+                input_name: jets
+                label: truth_label
+                class_names: ["gamma", "alp"]
+                loss:
+                  class_path: torch.nn.CrossEntropyLoss
+                dense_config: &task_dense_config
+                  input_size: *out_dim
+                  output_size: 2
+                  hidden_layers: [32, 32, 32]
+                  activation: *activation
+
+            - class_path: salt.models.RegressionTask
+              init_args:
+                name: alp_mass_regression
+                input_name: jets
+                targets: particle_m 
+                loss: L1Loss
+                dense_config:
+                  input_size: *embed_dim
+                  output_size: 1
+                  hidden_layers: [32, 32, 32]
+                  activation: *activation
+
+
+data:
+  variables:
+    jets:
+      - Cal_e
+      - max_e_cell_e
+      - w_s3
+      - f_side
+      - f1
+    consts:
+      - cell_e
+      - cell_x_sub_barycenter
+      - cell_y_sub_barycenter
+      - cell_l
+
+  train_file: /data/users/gpm2117/calo_sim/calo-ml/analysis/alp_gamma_50_150_GeV_0p01_0p25_TRAIN.h5
+  val_file: /data/users/gpm2117/calo_sim/calo-ml/analysis/alp_gamma_50_150_GeV_0p01_0p25_VAL.h5 
+  norm_dict: /data/users/gpm2117/calo_sim/calo-ml/analysis/alp_gamma_50_150_GeV_0p01_0p25_norm_dict.yaml
+  class_dict: /data/users/gpm2117/calo_sim/calo-ml/analysis/alp_gamma_50_150_GeV_0p01_0p25_class_dict.yaml
+
+  batch_size: 256
+  num_workers: 10
+
+trainer:
+  max_epochs: 100
+  accelerator: gpu
+  devices: 2
+  precision: 32
+
