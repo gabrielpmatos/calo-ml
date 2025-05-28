@@ -9,8 +9,6 @@ from collections import Counter
 
 # Import model architectures exactly as specified
 from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
-from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
-from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
 from rocCurveAnalysis import get_predictions_with_mass
 
@@ -29,16 +27,16 @@ MODEL_CONFIGS = {
         "model_class": MultiStreamCNN,
         "name": "Multi-Stream All Layers",
     },
-    "MS3L": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
-        "model_class": MultiStreamThreeLayers,
-        "name": "Multi-Stream 3 Layers",
-    },
-    "SSAL": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
-        "model_class": SingleStreamCNN,
-        "name": "Single-Stream All Layers",
-    },
+    # "MS3L": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNN/MS3L/best_model.pth",
+    #     "model_class": MultiStreamThreeLayers,
+    #     "name": "Multi-Stream 3 Layers",
+    # },
+    # "SSAL": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNN/SSAL/best_model.pth",
+    #     "model_class": SingleStreamCNN,
+    #     "name": "Single-Stream All Layers",
+    # },
     "SS3L": {
         "path": "/code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth",
         "model_class": SingleStreamCNN_FirstThreeLayers,
