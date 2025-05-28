@@ -313,8 +313,8 @@ def make_cluster(cells: ak.Array, calo: ak.Array):
 
     Examples
     --------
-    >>> from preprocess.event_processing import zip_events
-    >>> from analysis.calo_cluster import make_cluster
+    >>> from preprocess.utils import zip_events
+    >>> from analysis.calo_cluster.cluster import make_cluster
     >>> cells, particles, daughters, calo = zip_events(infile, tree_name)
     >>> clusters = make_cluster(cells, calo)
     """
