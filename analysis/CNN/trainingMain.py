@@ -317,7 +317,7 @@ def main():
         train_dataset,
         batch_size=batch_size,
         shuffle=False,
-        num_workers=1,  # Reduce workers
+        num_workers=3,  # Reduce workers
         pin_memory=(device == "cuda"),
         persistent_workers=False,  # Disable for now
     )
