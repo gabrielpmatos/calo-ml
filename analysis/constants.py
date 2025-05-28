@@ -49,6 +49,11 @@ shower_shapes = [
     "E_ratio",
     "f1",
 
+    # New SSVs
+    "eta_mod_calo1",
+    "phi_mod_calo1",
+    "layer_depth_weighted",
+
 ]
 
 

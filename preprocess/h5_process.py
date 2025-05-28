@@ -12,7 +12,7 @@ from pathlib import Path
 max_e_cell_attrs = ["e", "x", "y"]
 barycenter_attrs = ["x", "y"]
 cell_attrs = ["e", "x", "y", "l"]
-particle_attrs = ["e", "m", "pz"]
+particle_attrs = ["e", "m", "pz", "x", "y"]
 
 
 def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_max: int = 200):
