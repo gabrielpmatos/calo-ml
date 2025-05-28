@@ -2,8 +2,8 @@ import numpy as np
 import awkward as ak
 from functools import cached_property
 
-import cell_utils as utils
-from constants import X_TO_ETA, ECAL_DX, ECAL_DY
+from analysis.calo_cluster import cell_utils as utils
+from analysis.constants import X_TO_ETA, ECAL_DX, ECAL_DY
 
 
 class CalorimeterCluster(ak.Array):
@@ -287,3 +287,42 @@ class CalorimeterCluster(ak.Array):
         Ratio of the energy in the first layer to the total energy in the EM calorimeter
         """
         return self.ECAL1_e / self.Cal_e
+
+# ---
+def make_cluster(cells: ak.Array, calo: ak.Array):
+    """
+    Creates awkward array with cluster objects.
+
+    This function combines two awkward arrays, `cells` and `calo`, into a single awkward
+    array of cluster objects. The resulting array is assigned a custom behavior
+    associated with the "cluster" type.
+
+    Parameters
+    ----------
+    cells : ak.Array
+        Awkward array containing cell-level data. Represents individual calorimeter 
+        cells and their attributes.
+    calo : ak.Array
+        Awkward array containing aggregate information from the shower (e.g. energy in
+        layer 1, layer 2, total energy, etc.).
+
+    Returns
+    -------
+    ak.Array
+        Awkward array with cluster objects containing all cells & shower shape variables.
+
+    Examples
+    --------
+    >>> from preprocess.event_processing import zip_events
+    >>> from analysis.calo_cluster import make_cluster
+    >>> cells, particles, daughters, calo = zip_events(infile, tree_name)
+    >>> clusters = make_cluster(cells, calo)
+    """
+
+    ak.behavior["*", "cluster"] = CalorimeterCluster
+
+    return ak.zip(
+        {"cells": cells} | {var: calo[var] for var in calo.fields},
+        depth_limit=1,
+        with_name="cluster",
+    )

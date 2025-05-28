@@ -2,8 +2,7 @@ import awkward as ak
 import numba as nb
 import numpy as np
 
-from constants import ECAL_DX, ECAL_DY
-
+from analysis.constants import ECAL_DX, ECAL_DY
 
 # ---
 def max_e_cell(cells) -> ak.Array:
