@@ -3,8 +3,9 @@ import h5py
 import numpy as np
 import awkward as ak
 
-from preprocess.utils import zip_events, zero_pad_ak_array, append_to_hdf5
+from preprocess import utils
 from analysis.constants import shower_shapes
+from analysis.calo_cluster import cluster
 from pathlib import Path
 
 # Attributes to save to file
@@ -19,10 +20,10 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_ma
     Create HDF5 from input ROOT file with cells.
     """
     if class_num==1:
-        cells, particles, daughters, calo = preprocess._zip_events(infile, "physics", mass_cut_branch="particle_m", mass_range=mass_range)
+        cells, particles, daughters, calo = utils.zip_events(infile, "physics", mass_cut_branch="particle_m", mass_range=mass_range)
     else:
-        cells, particles, daughters, calo = preprocess._zip_events(infile, "physics")
-    clusters = preprocess._make_cluster(cells, calo)
+        cells, particles, daughters, calo = utils.zip_events(infile, "physics")
+    clusters = cluster.make_cluster(cells, calo)
     
     out_jets = {}
     out_consts = {}
@@ -58,7 +59,7 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_ma
     cellsorted = clusters.cells[argsorted][:, : n_cells_max]
     for attr in cell_attrs:
         values = getattr(cellsorted, attr)
-        out_consts[f"cell_{attr}"] = np.asarray(preprocess.zero_pad_ak_array(values, n_cells_max, pad_value=np.nan))
+        out_consts[f"cell_{attr}"] = np.asarray(utils.zero_pad_ak_array(values, n_cells_max, pad_value=np.nan))
 
     # Get special cell attributes
     out_consts["cell_e_div_cluster_e"] = (out_consts["cell_e"].T / out_jets["Cal_e"]).T
@@ -81,8 +82,8 @@ def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], mas
     for class_num, infile in zip(class_nums, infiles):
         print(f"Processing class number {class_num}: {infile}")
         jets, consts = h5_process(infile, class_num, mass_range, n_cells_max)
-        append_to_hdf5(outfile, "jets", jets)
-        append_to_hdf5(outfile, "consts", consts) 
+        utils.append_to_hdf5(outfile, "jets", jets)
+        utils.append_to_hdf5(outfile, "consts", consts) 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Process ROOT files and save to HDF5.")
