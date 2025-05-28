@@ -328,7 +328,7 @@ def main():
     test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
 
     # Path to raw HDF5 file for mass information
-    raw_h5_path = "/data/azamer/ALP_HDF5/single_photon_alp_gnn_TEST.h5"
+    raw_h5_path = "/data/azamer/ALP_HDF5/alp_gamma_50_300_GeV_merged_TEST.h5"
 
     # Process each model
     for model_key, config in MODEL_CONFIGS.items():
