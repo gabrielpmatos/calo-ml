@@ -2,7 +2,6 @@ import argparse
 import h5py
 import numpy as np
 import awkward as ak
-import yaml
 import preprocess
 import utils
 
@@ -39,12 +38,16 @@ def append_to_hdf5(file_path, dataset_name, new_data):
             # Dataset doesn't exist; create it with an unlimited max size
             max_shape = (None,) + new_data.shape[1:]  # Unlimited along the first axis
             f.create_dataset(dataset_name, data=new_data, maxshape=max_shape, chunks=True)
+    print(f"Appended {new_data.shape[0]} entries to {dataset_name} in {file_path}")
 
-def h5_process(infile: Path, class_num: int, n_cells_max: int = 200):
+def h5_process(infile: Path, class_num: int, mass_range: list[float], calc_m: bool=False, n_cells_max: int = 200):
     """
     Create HDF5 from input ROOT file with cells.
     """
-    cells, particles, daughters, calo = preprocess._zip_events(infile, "physics")
+    if class_num==1:
+        cells, particles, daughters, calo = preprocess._zip_events(infile, "physics", calc_m=calc_m, mass_cut_branch="particle_m", mass_range=mass_range)
+    else:
+        cells, particles, daughters, calo = preprocess._zip_events(infile, "physics", calc_m=calc_m)
     clusters = preprocess._make_cluster(cells, calo)
     
     out_jets = {}
@@ -97,19 +100,32 @@ def h5_process(infile: Path, class_num: int, n_cells_max: int = 200):
 
     return jets, consts
 
-def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], n_cells_max: int = 200):
+def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], mass_range: list[float], calc_m: bool = False, n_cells_max: int = 200):
     """
     Loop through input files and dump to HDF5
     """
     for class_num, infile in zip(class_nums, infiles):
         print(f"Processing class number {class_num}: {infile}")
-        jets, consts = h5_process(infile, class_num, n_cells_max)
+        jets, consts = h5_process(infile, class_num, mass_range, n_cells_max)
         append_to_hdf5(outfile, "jets", jets)
         append_to_hdf5(outfile, "consts", consts) 
 
 if __name__ == "__main__":
-    infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/alp_50_300_GeV_slice.root"),
-               Path("/data/gpmatos/calo_sim/calo-ml/condor/gamma_50_300_GeV_slice.root")]
-    #infiles = [Path("/data/gpmatos/calo_sim/calo-ml/condor/output/pi0/smear_50_100/pi0_50_100_GeV_slice.root")]
+    parser = argparse.ArgumentParser(description="Process ROOT files and save to HDF5.")
+    # for katya: /data/users/gpm2117/calo_sim/calo-ml/samples/cell-level alp_50_300_GeV_slice.root, gamma_50_300_GeV_slice.root 
+    parser.add_argument("--infile_s", "-s", type=str, help="Input signal (alp) ROOT file")
+    parser.add_argument("--infile_b", "-b", type=str, help="Input background (gamma) ROOT file")
+    parser.add_argument("--outfile", "-o", type=str, help="Output HDF5 file")
+    parser.add_argument("--mass_range_lo", "-mlo", type=float, help="Alp mass range in GeV: [lo, hi]", default=0.)
+    parser.add_argument("--mass_range_hi", "-mhi", type=float, help="Alp mass range in GeV: [lo, hi]", default=0.)
+
+    args = parser.parse_args()
+    infile_s = Path(args.infile_s)
+    infile_b = Path(args.infile_b)
+    outfile = Path(args.outfile)
+    mass_range = [args.mass_range_lo, args.mass_range_hi]
+
+    infiles = [infile_s, infile_b]
     class_nums = [1, 0]
-    write_to_hdf5(infiles, Path("alp_gamma_50_300_GeV_slice_PROCESSED.h5"), class_nums)
+
+    write_to_hdf5(infiles, outfile, class_nums, mass_range, calc_m=True)

@@ -1,4 +1,6 @@
+import argparse
 import h5py
+from pathlib import Path
 import numpy as np
 import yaml
 from sklearn.model_selection import train_test_split
@@ -47,9 +49,7 @@ def write_norm_dict(jets, consts, out_prefix):
     with open(f'{out_prefix}_norm_dict.yaml', 'w') as outfile:
         yaml.dump(norm_dict, outfile)
 
-def main():
-    infile = "alp_gamma_50_300_GeV_slice_PROCESSED.h5"
-    out_prefix = "alp_gamma_50_300_GeV_slice"
+def main(infile, out_prefix):
 
     # Load HDF5 data
     f = h5py.File(infile, "r")
@@ -77,4 +77,11 @@ def main():
         write_to_hdf5(*data, out_prefix, train_test_val_type)
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Process ROOT files and save to HDF5.")
+    parser.add_argument("--infile", "-i", type=str, help="Input ROOT file")
+    parser.add_argument("--out_prefix", "-o", type=str, help="Output prefix for HDF5 files")
+    args = parser.parse_args()
+    infile = Path(args.infile)
+    out_prefix = Path(args.out_prefix)
+
+    main(infile, out_prefix)

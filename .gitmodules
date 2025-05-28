@@ -1,3 +1,7 @@
 [submodule "g4-atlas-calorimeter"]
 	path = g4-atlas-calorimeter
 	url = https://github.com/gabrielpmatos/g4-atlas-calorimeter.git
+[submodule "analysis/salt"]
+	path = analysis/salt
+	url = https://gitlab.cern.ch/lepton-jets/salt.git
+	branch = photon-jets-gnn

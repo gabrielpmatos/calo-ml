@@ -81,7 +81,15 @@ def train(X_train, Y_train, X_val, Y_val):
     return (epochs, losses, losses_val), model
     
 def process_data(signal_path, background_path):
+    """
     X, Y, _ = utils.load_shower_shapes(
+        signal_path, 
+        background_path, 
+        exclude_columns=["particle_e", "daughter_dR", "particle_mass"]
+    )
+    """
+
+    _, _, X, Y, _ = utils.load_mass_split_shower_shapes(
         signal_path, 
         background_path, 
         exclude_columns=["particle_e", "daughter_dR", "particle_mass"]
@@ -96,7 +104,6 @@ def process_data(signal_path, background_path):
 
 def save_model(model, scaler, arch_dir="./", model_name="dnn"):
     utils.save_scaler(scaler, arch_dir, model_name)
-
 
 
 def main():
