@@ -25,7 +25,7 @@ def preprocess_dataset(
     Args:
         input_h5_path: Path to input HDF5 file
         output_pt_path: Path to output PT file
-        normalization: Normalization method ('cluster', 'max_cell', 'raw')
+        normalization: Normalization mehod ('cluster', 'max_cell', 'raw')
         grid_size: Size of grid for each dimension
         batch_size: Batch size for processing
         max_events: Maximum number of events to process (None for all)

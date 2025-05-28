@@ -122,8 +122,10 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     # Define bins based on actual data range
     # Since masses are discrete, center bins around the actual values
     mass_min = 0.0
-    mass_max = 0.1
-    mass_bins = np.linspace(mass_min - 0.005, mass_max + 0.005, 12)  # 11 bins for 0.00 to 0.10
+    mass_max = 2.5
+    bin_width = 0.01  # 10 MeV bin width
+
+    mass_bins = mass_bins = np.arange(mass_min, mass_max + bin_width, bin_width)  # 11 bins for 0.00 to 0.10
 
     # Score bins: fine-grained for better resolution
     score_bins = np.linspace(0.0, 1.0, 101)
@@ -155,22 +157,6 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     ax.set_ylim(0.0, 1.0)
 
     # Add the pink box overlay for problematic low-mass region
-    problem_box = plt.Rectangle(
-        (0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8
-    )
-    ax.add_patch(problem_box)
-
-    # Add text annotation
-    ax.text(
-        0.015,
-        0.5,
-        "Low mass\nALPs\n(poor\nperformance)",
-        fontsize=12,
-        color="magenta",
-        ha="center",
-        va="center",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
-    )
 
     # Customize the plot
     ax.set_xlabel("ALP Mass (GeV)", fontsize=14)
@@ -178,7 +164,7 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     ax.set_title(f"{model_name} - Score Distribution by Mass", fontsize=16)
 
     # Set x-ticks at actual mass values
-    mass_ticks = np.arange(0.0, 0.11, 0.01)
+    mass_ticks = np.arange(0.0, 2.6, 0.25)
     ax.set_xticks(mass_ticks)
     ax.set_xticklabels([f"{m:.2f}" for m in mass_ticks], rotation=45)
 
@@ -253,10 +239,6 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     ax_log.set_xlim(mass_min, mass_max)
     ax_log.set_ylim(0.0, 1.0)
 
-    ax_log.add_patch(
-        plt.Rectangle((0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8)
-    )
-
     ax_log.set_xlabel("ALP Mass (GeV)", fontsize=14)
     ax_log.set_ylabel("CNN Score", fontsize=14)
     ax_log.set_title(f"{model_name} - Score Distribution by Mass (Enhanced Contrast)", fontsize=16)
@@ -306,9 +288,7 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     # Same annotations
     ax_extreme.set_xlim(mass_min, mass_max)
     ax_extreme.set_ylim(0.0, 1.0)
-    ax_extreme.add_patch(
-        plt.Rectangle((0.0, 0.0), 0.03, 1.0, fill=False, edgecolor="magenta", linewidth=2, linestyle="--", alpha=0.8)
-    )
+
     ax_extreme.set_xlabel("ALP Mass (GeV)", fontsize=14)
     ax_extreme.set_ylabel("CNN Score", fontsize=14)
     ax_extreme.set_title(f"{model_name} - Score Distribution by Mass (Extreme Contrast)", fontsize=16)

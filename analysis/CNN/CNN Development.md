@@ -578,3 +578,10 @@ The AuC works off of relative score differences, while accuracy works off of the
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-05-12 01.40.09.excalidraw]]
 
 Why though is still a mystery, but it seems like they are at least pulling from different features.
+
+## Condor
+
+Find repo with condor data
+Outline what i need to go
+GOAL: Submit at least one job by today
+(214) 755-1142

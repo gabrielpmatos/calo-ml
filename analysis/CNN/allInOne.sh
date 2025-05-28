@@ -27,5 +27,10 @@ python trainingMain.py
 #  predictions
 python add_cnn_predictions.py \
   /data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json \
-  /code/azamer/calo-ml/analysis/CNN/SS3L/best_model.pth \
+  /code/azamer/calo-ml/analysis/CNN/output/best_model.pth \
   /data/azamer/ALP_HDF5/${BASE_FILE}TEST.h5
+
+python add_cnn_predictions.py \
+  /data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json \
+  /code/azamer/calo-ml/analysis/CNN/output/best_model.pth \
+  /data/azamer/ALP_HDF5/alp_gamma_50_300_GeV_merged_TEST.h5
