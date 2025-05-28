@@ -56,7 +56,6 @@ h5_process.py :
 train_test_val.py :
     Takes in a pre-processed .h5 and makes train/test/val splits to be used for the machine learning models. This file also creates the "norm_dict.yaml" and "class_dict.yaml" files needed for on-the-fly normalization in the SALT framework. The current split ratio is 0.8/0.1/0.1 and the user supplied the input .h5 as well as the output prefix for the output .h5s and .yaml files.
     
-
 utils.py :
     Contains various utility functions for the HDF5 files, for reading in the ROOT files, and zero-padding awkward arrays.
 ```
