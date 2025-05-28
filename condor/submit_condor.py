@@ -12,7 +12,6 @@ def main():
     parser.add_argument("-e", "--energy", default=50, help="Particle energy to generate from particle gun (in GeV).")
     parser.add_argument("-s", "--seed", type=int, default=0, help="Random seed for the jobs.")
     parser.add_argument("-o", "--out_prefix", help="Output file prefix.")
-
     options = parser.parse_args()
 
     # Collects arguments
@@ -59,7 +58,7 @@ def main():
             log                   = logs/logs.$(ClusterId).log
             universe              = vanilla
 
-            should_transfer_files = IF_NEEDED
+            should_transfer_files = YES
             when_to_transfer_output = ON_EXIT
             initialdir            = {cwd}
             transfer_input_files  = $(initialdir)/run_g4.sh, $(initialdir)/macro.in
