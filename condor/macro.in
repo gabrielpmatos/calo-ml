@@ -1,5 +1,5 @@
 # GENERATOR SETUP
-/gun/particle ALP
+/gun/particle gamma
 #/gun/energy 50 GeV
 /gun/number 1
 
