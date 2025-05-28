@@ -1,6 +1,7 @@
 import awkward as ak
 import uproot
 import numpy as np
+import h5py 
 
 from pathlib import Path
 from analysis.constants import CELL_VARS, PARTICLE_VARS, DAUGHTER_VARS, CAL_VARS

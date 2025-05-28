@@ -56,6 +56,7 @@ def main(infile, out_prefix):
     jets = f.get("jets")[:]
     consts = f.get("consts")[:]
 
+    """
     # Pick only valid events without NaNs
     valid_mask = np.argwhere(
         (~(jets != jets)) & np.all(~(consts != consts), axis=1)
@@ -63,12 +64,13 @@ def main(infile, out_prefix):
 
     valid_jets = jets[valid_mask]
     valid_consts = consts[valid_mask]
+    """
 
-    write_class_dict(valid_jets, out_prefix)
+    write_class_dict(jets, out_prefix)
     # This should only normalize to the training set, but shouldn't be a huge deal...
-    write_norm_dict(valid_jets, valid_consts, out_prefix)
+    write_norm_dict(jets, consts, out_prefix)
 
-    jets_train, consts_train, jets_test, consts_test, jets_val, consts_val = train_test_val_split(valid_jets, valid_consts)
+    jets_train, consts_train, jets_test, consts_test, jets_val, consts_val = train_test_val_split(jets, consts)
     dsets = [(jets_train, consts_train),
              (jets_test, consts_test),
              (jets_val, consts_val)]

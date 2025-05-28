@@ -46,6 +46,35 @@ Then when you run `git commit` everything should already be formatted and ready 
 
 You can read more on how pre-commit works in [this post](https://stackoverflow.com/at/71270196).
 
+### Pre-processing from ROOT to HDF5
+The machine learning algorithms all take HDF5 files as their inputs, so we first pre-process the ROOT files produced from the signal generation to be in the right `.h5` format. The pre-processing scripts are under the `./preprocess` folder, where
+
+```
+h5_process.py :
+    Converts input ROOT files into an HDF5 file. The user supplies a signal and background file and a maximum number of cells to store (currently set to 200), and then the processing script will save all the shower shape variables under the "jets" category in the .h5, and the cells under "consts". Trimming is done to remove any showers that return NaN for any of the shower shape variables. Signal inputs are stored with a label of 1, while background with a label of 0. The user also provide the output file name/path of the .h5
+
+train_test_val.py :
+    Takes in a pre-processed .h5 and makes train/test/val splits to be used for the machine learning models. This file also creates the "norm_dict.yaml" and "class_dict.yaml" files needed for on-the-fly normalization in the SALT framework. The current split ratio is 0.8/0.1/0.1 and the user supplied the input .h5 as well as the output prefix for the output .h5s and .yaml files.
+    
+
+utils.py :
+    Contains various utility functions for the HDF5 files, for reading in the ROOT files, and zero-padding awkward arrays.
+```
+
+To run the pre-processing,
+
+```
+python -m preprocess.h5_process -s path/to/signal/file.root -b path/to/background/file.root -o output.h5
+```
+
+followed by
+
+```
+python -m preprocess.train_test_val -i path/to/file.h5 -o your_out_prefix
+```
+
+for the train/test/val split. Here the `-m` is important to make sure the imports work correctly!
+
 ### IMPORTANT: How To Develop/A User's Guide <a name="howto"></a>
 
 * Modularize as much as possible! If your function is more than ~20-30 lines, it should likely be modularized (eg. make a smaller function for any repeated code or stand-alone operations).

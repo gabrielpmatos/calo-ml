@@ -73,7 +73,15 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_ma
     jets = np.rec.fromarrays(out_jets.values(), dtype=out_jet_types)
     consts = np.rec.fromarrays(out_consts.values(), dtype=out_const_types)
 
-    return jets, consts
+    # Pick only valid events without NaNs
+    valid_mask = np.argwhere(
+        (~(jets != jets)) & np.all(~(consts != consts), axis=1)
+    )
+
+    valid_jets = jets[valid_mask]
+    valid_consts = consts[valid_mask]
+
+    return valid_jets, valid_consts
 
 def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], mass_range: list[float], n_cells_max: int = 200):
     """
