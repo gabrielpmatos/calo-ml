@@ -1,0 +1,110 @@
+name: photon_jets_gnn_{{ name }}
+
+model:
+  lrs_config:
+    initial: {{ initial_lr|default(1e-7) }}
+    max: {{ max_lr|default(5e-4) }}
+    end: {{ end_lr|default(1e-5) }}
+    pct_start: {{ pct_start|default(0.01) }}
+    weight_decay: {{ weight_decay|default(1e-5) }}
+
+  model:
+    class_path: salt.models.SaltModel
+    init_args:
+      init_nets:
+        - input_name: consts
+          dense_config:
+            input_size: {% if input_vars|default("some") == "none" %}5{% elif input_vars == "some" %}8{% elif input_vars == "all" %}17{% endif %}
+            output_size: &embed_dim {{ embed_factor * num_heads|default(32) }}
+            hidden_layers: [{% for i in dense_hidden_layers|default([128, 64]) %}{{ i }}{% if not loop.last %}, {% endif %}{% endfor %}]
+            activation: &activation {{ activation_fn|default("SiLU") }}
+
+      encoder:
+        class_path: salt.models.TransformerEncoder
+        init_args:
+          embed_dim: *embed_dim
+          num_layers: {{ num_encoder_layers|default(2) }}
+          out_dim: &out_dim {{ out_dim|default(32) }}
+          mha_config:
+            num_heads: {{ num_heads|default(4) }}
+            attention: { class_path: salt.models.ScaledDotProductAttention }
+          dense_config:
+            activation: *activation
+            dropout: {{ dropout_rate|default(0.1) }}
+
+      pool_net:
+        class_path: salt.models.GlobalAttentionPooling
+        init_args: { input_size: *out_dim }
+
+      tasks:
+        class_path: torch.nn.ModuleList
+        init_args:
+          modules:
+            - class_path: salt.models.ClassificationTask
+              init_args:
+                name: jets_classification
+                input_name: jets
+                label: truth_label
+                class_names: ["gamma", "alp"]
+                loss:
+                  class_path: torch.nn.CrossEntropyLoss
+                dense_config: &task_dense_config
+                  input_size: *out_dim
+                  output_size: 2
+                  hidden_layers: [{% for i in classification_hidden_layers|default([128,32]) %}{{ i }}{% if not loop.last %}, {% endif %}{% endfor %}]
+                  activation: *activation
+                  dropout: {{ dropout_rate|default(0.1) }}
+
+            - class_path: salt.models.RegressionTask
+              init_args:
+                name: alp_mass_regression
+                input_name: jets
+                targets: particle_m
+                loss: L1Loss
+                dense_config:
+                  input_size: *out_dim
+                  output_size: 1
+                  hidden_layers: [{% for i in regression_hidden_layers|default([32,32,32]) %}{{ i }}{% if not loop.last %}, {% endif %}{% endfor %}]
+                  activation: *activation
+                  dropout: {{ dropout_rate|default(0.1) }}
+
+data:
+  variables:
+    jets:
+      {% if input_vars|default("some") == "none" %}- max_e_cell_e
+      {% elif input_vars == "some" %}- max_e_cell_e
+      - w_s3
+      - f_side
+      - f1
+      {% elif input_vars == "all" %}- max_e_cell_e
+      - w_s3
+      - f_side
+      - f1
+      - R_had1
+      - R_had
+      - f3
+      - R_eta
+      - w_eta2
+      - R_phi
+      - w_stot
+      - dE_s
+      - E_ratio{% endif %}
+    consts:
+      - cell_e
+      - cell_x
+      - cell_y
+      - cell_l
+
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_class_dict.yaml
+
+  batch_size: {{ batch_size|default(256) }}
+  num_workers: {{ num_workers|default(2) }}
+
+trainer:
+  max_epochs: {{ max_epochs|default(100) }}
+  accelerator: {{ accelerator|default("gpu", true) }}
+  devices: {{ devices|default("2", true) }}
+  precision: {{ precision|default(32) }}

@@ -13,10 +13,6 @@ import utils
 
 colors = ["blue", "red", "green", "orange", "purple", "brown", "pink", "gray", "olive", "cyan"]
 MODEL_DIR = "saved_models"
-signal_path_reprocessed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_REPROCESSED.root:cells"
-background_path_reprocessed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_REPROCESSED.root:cells"
-signal_path_processed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/alp_e_60_GeV_PROCESSED.root:cells"
-background_path_processed = "/data/mbressan/lepton-jets/calo-ml/samples/cell-level/gamma_e_60_GeV_PROCESSED.root:cells"
 
 def parse_hyperparameters(s):
     pattern = r"(REPROCESSED|PROCESSED)?_?depth(\d+)_width(\d+)_epochs(\d+)_lr([\d\.]+)_bs(\d+)_RLRpat(\d+)_ESpat(\d+)_RLRfact([\d\.]+)"
@@ -36,10 +32,6 @@ def parse_hyperparameters(s):
         }
     else:
         return None
-
-def process_data(signal_path, background_path):
-    """Wrapper for utils.process_data to keep code clean."""
-    return utils.process_data(signal_path, background_path)
 
 def load_training_history(model_path):
     """Loads loss, accuracy, val_loss, and val_accuracy from the model's training history JSON."""
@@ -112,32 +104,14 @@ def append_predictions_to_hdf(model_path, samples, h5_path="predictions.h5"):
     print(f"Model {model_path} predictions, AUC, training history, and dataset saved to {h5_path}")
 
 
-def process_models(models, h5_path="predictions.h5"):
-    """Process models incrementally and save predictions, AUC, and training history to HDF5."""
-    
-    # Preload datasets only once
-    datasets = {
-        "REPROCESSED": dict(zip(
+def process_models(models, train_path, val_path, test_path, h5_path="predictions.h5"):
+
+    samples = dict(zip(
             ["X_train", "Y_train", "X_test", "Y_test", "X_val", "Y_val", "scaler_e", "scaler_x", "scaler_y"],
-            utils.process_data(signal_path_reprocessed, background_path_reprocessed)
-        )),
-        "PROCESSED": dict(zip(
-            ["X_train", "Y_train", "X_test", "Y_test", "X_val", "Y_val", "scaler_e", "scaler_x", "scaler_y"],
-            utils.process_data(signal_path_processed, background_path_processed)
+            utils.process_data(train_path, val_path, test_path)
         ))
-    }
 
     for model_path in models:
-        # Determine dataset type
-        if "REPROCESSED" in model_path or "reprocessed" in model_path:
-            samples = datasets["REPROCESSED"]
-        elif "PROCESSED" in model_path or "processed" in model_path:
-            samples = datasets["PROCESSED"]
-        else:
-            print(f"Invalid model path: {model_path}")
-            continue
-
-        # Compute predictions, AUC, and save to HDF5 incrementally
         append_predictions_to_hdf(model_path, samples, h5_path)
 
     print("\nAll models processed and saved to HDF5.")
@@ -300,12 +274,14 @@ def overlay_training_curves(h5_path, filters="", metric="loss"):
     plt.grid(True)
     plt.savefig(f"{metric}.png")
 
-models = glob.glob(f"{MODEL_DIR}/*")
-for i, model in enumerate(models):
-    models[i] = model[13:]
+train_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TRAIN.h5"
+val_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_VAL.h5"
+test_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TEST.h5"
 
-#process_models(models, "df.h5")
+models = [os.path.basename(model) for model in glob.glob(f"{MODEL_DIR}/*")]
 
-overlay_roc_curves("test1.h5","epochs==75", "train")
-overlay_training_curves("test1.h5","epochs==75")
+process_models(models, train_path, val_path, test_path, "models.h5")
+
+overlay_roc_curves("latest.h5","epochs==100")
+overlay_training_curves("latest.h5","epochs==100")
 
