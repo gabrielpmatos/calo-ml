@@ -6,18 +6,24 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import cm
 from sklearn.metrics import roc_curve, auc
+from scipy.optimize import curve_fit
 import argparse
 import json
 import shutil
+from scipy.stats import truncnorm
+from scipy.special import erf
+import os
 
 plot_dir = "plots"
+sample_name = "calo_ml_LATEST"
+project_directory = "/nevis/katya01/data/users/mbressan/calo-ml"
 
 def write_configs():
     # Define the configurations, devices is optional and will default to 1
     configs = []
 
-    configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False})
-    configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True})
+    configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False, 'sample_name': sample_name})
+    configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True, 'sample_name': sample_name})
 
     configs_dir = "configs"
     env = jinja2.Environment(loader=jinja2.FileSystemLoader("."))
@@ -41,9 +47,7 @@ def fix_config_test(configs, excluded = [""]):
             with open(config_yaml, 'r') as file:
                 yaml_content = file.read()
 
-            #yaml_content = yaml_content.replace('gpu', 'cpu')
-            yaml_content = yaml_content.replace('calo-ml', 'gnn-hpscan')
-            new_path = '/nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/analysis/gnn'
+            new_path = f'{project_directory}/ml/gnn'
             updated_content = re.sub(r'/scratch/dir_\d+/logs/', new_path, yaml_content)
 
             config_local_path = f'{config}/config_local.yaml'
@@ -62,7 +66,7 @@ def write_salt_test(configs, data_test_file_, excluded = [""]):
     with open("run_salt_test.sh" , "w") as f:
         for config in configs:
             if config not in excluded:
-                f.write(f"salt test --config /nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/analysis/gnn/{config}/config_local.yaml --data.test_file {data_test_file} --force\n")
+                f.write(f"salt test --config {project_directory}/ml/gnn/{config}/config_local.yaml --data.test_file {data_test_file} --force\n")
                 backup_json(config)
     print("Wrote to run_salt_test.sh")
     
@@ -86,7 +90,7 @@ def plot_score(alps, gammas, config):
     ax.set(yscale="log", xlabel="GNN Score", ylabel="Normalized Entries")
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    plt.savefig(f"{plot_dir}/{model_name}_score.pdf", bbox_inches = "tight")
+    plt.savefig(f"{plot_dir}/{model_name}/score.pdf", bbox_inches = "tight")
     plt.close()
 
 def plot_roc_by_mass(alps, gammas, config):
@@ -130,7 +134,7 @@ def plot_roc_by_mass(alps, gammas, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
-    plt.savefig(f"{plot_dir}/{model_name}_roc_by_mass.pdf")
+    plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.pdf")
     plt.close()
 
 def plot_sic(alps, gammas, config):
@@ -159,7 +163,7 @@ def plot_sic(alps, gammas, config):
     ax.legend(loc="best")
 
     plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$")
-    plt.savefig(f"{plot_dir}/{model_name}_sic.pdf", bbox_inches="tight")
+    plt.savefig(f"{plot_dir}/{model_name}/sic.pdf", bbox_inches="tight")
     plt.close()
 
 
@@ -203,10 +207,8 @@ def plot_sic_by_mass(alps, gammas, config):
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
 
     plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$ by mass")
-    plt.savefig(f"{plot_dir}/{model_name}_sic_by_mass.pdf", bbox_inches="tight")
+    plt.savefig(f"{plot_dir}/{model_name}/sic_by_mass.pdf", bbox_inches="tight")
     plt.close()
-
-import numpy as np
 
 def new_significance(n, b, sigma):
     """
@@ -303,7 +305,7 @@ def plot_significance(alps, gammas, config, debug=False):
     ax.grid()
     ax.legend(loc="best")
     plt.title("Significance vs. Classifier Score Cut")
-    plt.savefig(f"{plot_dir}/{model_name}_significance.pdf", bbox_inches="tight")
+    plt.savefig(f"{plot_dir}/{model_name}/significance.pdf", bbox_inches="tight")
     plt.close()
 
 def print_bkg_rej(eff, fpr, tpr):
@@ -377,7 +379,7 @@ def plot_significance_by_mass(alps, gammas, config):
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
     plt.title("Significance vs. Classifier Score Cut by Mass")
-    plt.savefig(f"{plot_dir}/{model_name}_significance_by_mass.pdf", bbox_inches="tight")
+    plt.savefig(f"{plot_dir}/{model_name}/significance_by_mass.pdf", bbox_inches="tight")
     ax.set_xlim(left=0.75)
 
     ymin, ymax = np.inf, -np.inf
@@ -392,7 +394,7 @@ def plot_significance_by_mass(alps, gammas, config):
     if np.isfinite(ymin) and np.isfinite(ymax):
         ax.set_ylim(ymin/1.2, ymax*1.2)
 
-    plt.savefig(f"{plot_dir}/{model_name}_significance_by_mass_zoomed.pdf", bbox_inches="tight")
+    plt.savefig(f"{plot_dir}/{model_name}/significance_by_mass_zoomed.pdf", bbox_inches="tight")
     plt.close()
 
 def plot_roc(jets, config):
@@ -411,7 +413,7 @@ def plot_roc(jets, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
-    plt.savefig(f"{plot_dir}/{model_name}_roc.pdf")
+    plt.savefig(f"{plot_dir}/{model_name}/roc.pdf")
     plt.close()
 
 def plot_loss_acc(config):
@@ -445,7 +447,7 @@ def plot_loss_acc(config):
     plt.title("Train and Validation Loss vs. Epoch")
     plt.legend()
     plt.grid(True)
-    plt.savefig(f"{plot_dir}/{model_name}_loss.pdf")
+    plt.savefig(f"{plot_dir}/{model_name}/loss.pdf")
     plt.clf()
 
     # Plot 2: Train and Validation Accuracy vs. Epoch
@@ -457,15 +459,363 @@ def plot_loss_acc(config):
     plt.title("Train and Validation Accuracy vs. Epoch")
     plt.legend()
     plt.grid(True)
-    plt.savefig(f"{plot_dir}/{model_name}_acc.pdf")
+    plt.savefig(f"{plot_dir}/{model_name}/acc.pdf")
     plt.clf()
 
     print(f'saved {model_name} loss/acc')
+
+def sqrt_law(x, a, b):
+    return a / np.sqrt(x) + b*x
+
+def fit_sqrt(x_data, y_data):
+    """Fits an exponential function to the given data."""
+    # Initial guesses for a, b, c
+    initial_guess = [0.1, 0.1]
+
+    # Perform the curve fitting
+    params, covariance = curve_fit(sqrt_law, x_data, y_data, p0=initial_guess)
+
+    return params, covariance
+
+def gaussian(x, amplitude, mean, stddev):
+    # Add small epsilon to prevent division by zero
+    eps = 1e-10
+    stddev = np.maximum(stddev, eps)
+    return amplitude * np.exp(-((x - mean) ** 2) / (2 * stddev ** 2))
+
+def fit_gaussian(x_data, y_data, p0_initial=None):
+    """Fits a Gaussian to the given data."""
+    # Initial guesses for amplitude, mean, and stddev
+    #initial_guess = [max(y_data), np.mean(x_data), np.std(x_data)]
+    initial_guess = p0_initial
+
+    # Perform the curve fitting
+    try:
+        params, covariance = curve_fit(gaussian, x_data, y_data, p0=initial_guess)
+    except:
+        print("Curve fitting failed, returning default parameters.")
+        params = (0, 0, 0)
+        covariance = np.zeros((3,3))
+
+    return params, covariance
+
+def plot_mass_variation(alps, gammas, config):
+    model_name = get_model_name(config)
+    fig, ax = plt.subplots()
+    bins = np.linspace(-1, 1, 50)
+
+    selected_alps = alps[(alps["particle_m"] > 0.01) & (alps["particle_m"] < 0.5) & (alps[f"{model_name}_palp"] > 0.8)]
+    entries, bins, _ = ax.hist((selected_alps[f"{model_name}_particle_m"]-selected_alps["particle_m"]) / (selected_alps["particle_m"]), bins=bins, histtype="step", color="b", density=True, label="ALP")
+    #ax.hist(gammas[f"{model_name}_particle_m"], bins=bins, histtype="step", label="$\gamma$", color="g", density=True)
+
+    x = 0.5*(bins[1:] + bins[:-1])
+    y = entries
+    params, covariance = fit_gaussian(x, y)
+    _, mean, stddev = params
+    gaus = gaussian(x, *params)
+
+    ax.plot(x, gaus, ls="--", color="r", label=f"Gaussian Fit\n$\\mu = {mean:.2f}$ \n$\\sigma = {stddev:.2f}$")
+
+    ax.set(yscale="linear", xlabel="$m_{a, Reco} - m_{a, Truth}$", ylabel="Normalized Entries")
+    ax.grid()
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    plt.savefig(f"{plot_dir}/{model_name}/mass_variation.pdf", bbox_inches = "tight")
+
+def truncated_gaussian(x, amplitude, mean, stddev, lower_bound=-1, upper_bound=1):
+    """
+    Truncated Gaussian function - manual implementation for better stability
+    """
+    eps = 1e-10
+    stddev = np.maximum(stddev, eps)
+    
+    # Standard Gaussian
+    gaussian = np.exp(-0.5 * ((x - mean) / stddev) ** 2)
+    
+    # Normalization factor for truncation
+    alpha = (lower_bound - mean) / stddev
+    beta = (upper_bound - mean) / stddev
+    Z = 0.5 * (erf(beta / np.sqrt(2)) - erf(alpha / np.sqrt(2)))
+    Z = np.maximum(Z, eps)  # Avoid division by zero
+    
+    # Apply truncation mask
+    mask = (x >= lower_bound) & (x <= upper_bound)
+    result = np.zeros_like(x)
+    result[mask] = amplitude * gaussian[mask] / (stddev * np.sqrt(2 * np.pi) * Z)
+    
+    return result
+
+def fit_truncated_gaussian(x_data, y_data, bounds=(-1, 1), p0_initial=None):
+    """
+    Fits a truncated Gaussian to the given data.
+    
+    Parameters:
+    -----------
+    x_data : array-like
+        X coordinates of data points
+    y_data : array-like
+        Y coordinates of data points  
+    bounds : tuple
+        (lower_bound, upper_bound) for truncation
+    p0_initial : array-like, optional
+        Initial parameter guesses [amplitude, mean, stddev]
+    """
+    
+    if p0_initial is None:
+        # Initial guesses: amplitude, mean, stddev
+        initial_guess = [
+            max(y_data),           # amplitude
+            np.mean(x_data),       # mean
+            np.std(x_data),        # stddev
+        ]
+    else:
+        initial_guess = p0_initial
+    
+    param_bounds = (
+        [0, bounds[0], 1e-6],      # lower bounds: positive amplitude, mean within range, positive stddev
+        [np.inf, bounds[1], np.inf]  # upper bounds
+    )
+    
+    def truncated_gaussian_wrapper(x, amplitude, mean, stddev):
+        return truncated_gaussian(x, amplitude, mean, stddev, bounds[0], bounds[1])
+
+    try:
+        params, covariance = curve_fit(
+            truncated_gaussian_wrapper, 
+            x_data, 
+            y_data, 
+            p0=initial_guess,
+            bounds=param_bounds,
+            maxfev=5000
+        )
+    except Exception as e:
+        print(f"Curve fitting failed: {e}")
+        print("Returning default parameters.")
+        params = (0, 0, 1)
+        covariance = np.zeros((3, 3))
+    
+    return params, covariance
+
+def plot_mass_variation_truncated(alps, gammas, config, truncation_bounds=(-1, 1)):
+    """
+    Modified plotting function with truncated Gaussian fit
+    """
+    model_name = get_model_name(config)
+    fig, ax = plt.subplots()
+    bins = np.linspace(-1, 1, 50)
+
+    selected_alps = alps[
+        (alps["particle_m"] > 0.01) & 
+        (alps["particle_m"] < 0.5) & 
+        (alps[f"{model_name}_palp"] > 0.8)
+    ]
+    
+    mass_diff = (selected_alps[f"{model_name}_particle_m"] - selected_alps["particle_m"]) / selected_alps["particle_m"]
+    
+    entries, bins, _ = ax.hist(
+        mass_diff, 
+        bins=bins, 
+        histtype="step", 
+        color="b", 
+        density=True, 
+        label="ALP"
+    )
+
+    # Prepare data for fitting
+    x = 0.5 * (bins[1:] + bins[:-1])
+    y = entries
+    
+    params, covariance = fit_truncated_gaussian(x, y, bounds=truncation_bounds)
+    
+    amplitude, mean, stddev = params
+    
+    x_smooth = np.linspace(truncation_bounds[0], truncation_bounds[1], 300)
+    
+    trunc_gaus = truncated_gaussian(x_smooth, amplitude, mean, stddev, -1, 1)
+    
+    param_errors = np.sqrt(np.diag(covariance))
+    mean_err, stddev_err = param_errors[1], param_errors[2]
+    
+    ax.plot(
+        x_smooth, 
+        trunc_gaus, 
+        ls="--", 
+        color="r", 
+        linewidth=2,
+        label=f"Truncated Gaussian Fit\n$\\mu = {mean:.3f} \\pm {mean_err:.3f}$\n$\\sigma = {stddev:.3f} \\pm {stddev_err:.3f}$"
+    )
+
+    ax.set(
+        yscale="linear", 
+        xlabel="$(m_{a, Reco} - m_{a, Truth})/m_{a, Truth}$", 
+        ylabel="Normalized Entries"
+    )
+    ax.grid()
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    plt.savefig(f"{plot_dir}/{model_name}/mass_variation_truncated.pdf", bbox_inches="tight")
+    
+    return params, covariance
+
+def quadrature(x, a, b):
+    """Defines an exponential function."""
+    return np.sqrt((a/x)**2 + b**2)
+
+def fit_quadrature(x_data, y_data):
+    """Fits an exponential function to the given data."""
+    # Initial guesses for a, b, c
+    initial_guess = [1, 1]
+
+    # Perform the curve fitting
+    params, covariance = curve_fit(quadrature, x_data, y_data, p0=initial_guess)
+
+    return params, covariance
+
+def plot_mean_resolution(alps, config):
+    model_name = get_model_name(config)
+    mass_slices = np.arange(0.05, 2.51, 0.1)
+    bins = np.linspace(-1, 1, 50)
+    m_mean = np.zeros(mass_slices.shape[0] - 1)
+    m_res = np.zeros(mass_slices.shape[0] - 1)
+
+    m_mean_err = np.zeros(mass_slices.shape[0] - 1)
+    m_res_err = np.zeros(mass_slices.shape[0] - 1)
+
+    for i, _ in enumerate(mass_slices[:-1]):
+        low_m, high_m = mass_slices[i], mass_slices[i+1]
+        by_mass = alps[(alps["particle_m"] > low_m) & (alps["particle_m"] < high_m)]
+        by_mass = by_mass[by_mass[f"{model_name}_palp"] > 0.5]
+        entries, bins = np.histogram(by_mass[f"{model_name}_particle_m"] - by_mass["particle_m"], bins=bins)
+
+        fig, ax = plt.subplots()
+
+        x = 0.5*(bins[1:] + bins[:-1])
+        y = entries
+
+        p0_initial = [
+            max(y),
+            np.mean(by_mass[f"{model_name}_particle_m"] - by_mass["particle_m"]),
+            np.std(by_mass[f"{model_name}_particle_m"] - by_mass["particle_m"])
+        ]
+
+        params, covariance = fit_gaussian(x, y, p0_initial)
+        _, mean, stddev = params
+
+        ax.hist(x, bins, weights=entries, edgecolor="k", label="$m_{a, Truth}$ = " + f"{round(low_m,2)} - {round(high_m,2)} GeV")
+        label_string = \
+            "Gaussian Fit\n" \
+            + f"$\mu$ = {round(mean, 3)} $\pm$ {round(np.sqrt(covariance[1,1]),3)}\n" \
+            + f"$\sigma$ = {round(stddev, 3)} $\pm$ {round(np.sqrt(covariance[2,2]),3)}" 
+        
+        ax.plot(x, gaussian(x, *params), color="r", ls="--", label=label_string)
+        ax.grid()
+        ax.legend()
+        ax.set(xlabel="$\Delta(m_{a, Reco}, m_{a, Truth})$", ylabel="Entries")
+
+        plt.tight_layout()
+        plt.savefig(f"{plot_dir}/{model_name}/mass_res_fit_{round(low_m,2)}_{round(high_m,2)}".replace(".", "p") + ".png")
+        plt.close()
+
+        m_mean[i] = mean
+        m_res[i] = stddev
+        m_mean_err[i] = np.sqrt(covariance[1, 1])
+        m_res_err[i] = np.sqrt(covariance[2, 2])
+
+    fig, ax = plt.subplots()
+    colors = cm.Blues(np.linspace(0, 1, 11)[1:])
+
+    bin_centers = 0.5*(mass_slices[1:] + mass_slices[:-1])
+
+    valid_res = m_res[m_res > 0]
+    valid_x = bin_centers[m_res > 0]
+    valid_res_err = m_res_err[m_res > 0]
+    valid_mean_err = m_mean_err[m_res > 0]
+
+    params, covariance = fit_quadrature(valid_x, valid_res / valid_x)
+    #sqrt = sqrt_law(valid_x, *params)
+    quad = quadrature(valid_x, *params)
+    #exp = exponential(valid_x, *params)
+
+    ax.errorbar(valid_x, valid_res / valid_x, yerr=valid_res_err / valid_x, fmt="o", markersize=4, capsize=2)
+    ax.plot(valid_x, quad, ls="--", color="r")
+
+    ax.plot(valid_x, quad, ls="--", color="r", label=r"Fit: $\frac{c_0}{m} \oplus c_1$" + 
+            "\n" + f"$c_0$ = {round(params[0], 3)} $\pm$ {round(np.sqrt(covariance[0, 0]), 3)}" + \
+            "\n" + f"$c_1$ = {round(params[1], 3)} $\pm$ {round(np.sqrt(covariance[1, 1]), 3)}")
+
+    print("Mass resolution / m_truth")
+    print(params)
+    print(covariance)
+
+    ax.grid()
+    ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{mass} / m_{a}$ ", yscale="linear", xscale="linear")
+    ax.legend()
+    plt.tight_layout()
+    plt.savefig(f"{plot_dir}/{model_name}/mass_resolution_mtruth.png")
+    plt.close()
+
+    fig, ax = plt.subplots()
+    colors = cm.Blues(np.linspace(0, 1, 11)[1:])
+
+    bin_centers = 0.5*(mass_slices[1:] + mass_slices[:-1])
+
+    valid_res = m_res[m_res > 0]
+    valid_x = bin_centers[m_res > 0]
+    valid_res_err = m_res_err[m_res > 0]
+    valid_mean_err = m_mean_err[m_res > 0]
+
+    params, covariance = fit_sqrt(valid_x, valid_res)
+    sqrt = sqrt_law(valid_x, *params)
+    #quad = quadrature(valid_x, *params)
+    #exp = exponential(valid_x, *params)
+
+    ax.errorbar(valid_x, valid_res, yerr=valid_res_err, fmt="o", markersize=4, capsize=2)
+    #ax.plot(valid_x, sqrt*100, ls="--", color="r")
+    """
+    ax.plot(valid_x, exp*100, ls="--", color="r", label=r"$N\times\exp\left(a\times m_a - b\right) + d$" + 
+            "\n" + f"$N$ = {round(params[0], 3)} $\pm$ {round(np.sqrt(covariance[0, 0]), 3)}" + 
+            "\n" + f"$a$ = {round(params[1], 3)} $\pm$ {round(np.sqrt(covariance[1, 1]), 3)}" + 
+            "\n" + f"$b$ = {round(params[2], 3)} $\pm$ {round(np.sqrt(covariance[2, 2]), 3)}" + 
+            "\n" + f"$d$ = {round(params[3], 3)} $\pm$ {round(np.sqrt(covariance[3, 3]), 3)}")
+    """
+    print("Mass resolution")
+    print(params)
+    print(covariance)
+
+    ax.grid()
+    ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{m}$ [GeV]", ylim=(0, 0.2))
+    plt.tight_layout()
+    plt.savefig(f"{plot_dir}/{model_name}/mass_resolution.png")
+    plt.close()
+
+    fig, ax = plt.subplots()
+    bins = np.linspace(0, 2, 50)
+    colors = cm.Blues(np.linspace(0, 1, 11)[1:])
+
+    bin_centers = 0.5*(mass_slices[1:] + mass_slices[:-1])
+
+    valid_mean = m_mean[m_res > 0]
+    valid_x = bin_centers[m_res > 0]
+    valid_mean_err = m_mean_err[m_res > 0]
+
+    #params, covariance = fit_exponential(valid_x, valid_res)
+    #exp = exponential(valid_x, *params)
+
+    ax.errorbar(valid_x, valid_mean, yerr=valid_mean_err, fmt="o", markersize=4, capsize=2)
+    ax.axhline(y=0, ls="--", color="r")
+    #ax.plot(valid_x, exp, ls="--", color="r")
+
+    ax.grid()
+    ax.set(xlabel="$m_{a}$ [GeV]", ylabel=r"$\mu_{m}$", yscale="linear", ylim=(-0.2, 0.2))
+    plt.tight_layout()
+    plt.savefig(f"{plot_dir}/{model_name}/mean.png")
+
+    return params, covariance
 
 def make_plots(configs, excluded=[""]):
 
     for config in configs:
         if config not in excluded:
+            model_name = get_model_name(config)
+            os.makedirs(f"{plot_dir}/{model_name}", exist_ok=True)
             h5_names = glob.glob(f"{config}/ckpts/*.h5")
             if len(h5_names) != 1:
                 print(f"Problem with h5s in {config}: h5 names = {h5_names}")
@@ -473,19 +823,22 @@ def make_plots(configs, excluded=[""]):
             else:
                 h5_name = h5_names[0]
 
-            f = h5py.File(f"/nevis/katya01/data/users/mbressan/lepton-jets/gnn-hpscan/analysis/gnn/{h5_name}","r")
+            f = h5py.File(f"{project_directory}/ml/gnn/{h5_name}","r")
 
             jets = f.get("jets")[:]
             alps = jets[jets["truth_label"] == 1]
             gammas = jets[jets["truth_label"] == 0]
             
+            plot_mean_resolution(alps, config)
+            continue
+            plot_mass_variation_truncated(alps, gammas, config)
             plot_roc_by_mass(alps, gammas, config)
             plot_roc(jets, config)
             plot_score(alps, gammas, config)
-            plot_significance_by_mass(alps, gammas, config)
-            plot_significance(alps, gammas, config)
-            plot_sic(alps, gammas, config)
-            plot_sic_by_mass(alps, gammas, config)
+            #plot_significance_by_mass(alps, gammas, config)
+            #plot_significance(alps, gammas, config)
+            #plot_sic(alps, gammas, config)
+            #plot_sic_by_mass(alps, gammas, config)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run selected functions on config files")
@@ -501,10 +854,10 @@ if __name__ == "__main__":
 
     mass_varn = "particle_m"
     
-    configs += glob.glob("logs/photon_jets_gnn_new_*20250502-*") 
+    configs += glob.glob("logs/photon_jets_gnn_new_20250428-T144305") 
     masses = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
-    data_test_file = "/nevis/katya01/data/users/mbressan/lepton-jets/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_TEST.h5"
+    data_test_file = f"{project_directory}/samples/hdf5/{sample_name}_TEST.h5"
 
     if args.write_configs:
         write_configs()

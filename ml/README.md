@@ -46,10 +46,10 @@ If you plan to run the trainings in any of the machines listed above, you can al
 /nevis/katya01/data/users/mbressan/.conda/envs/photon-jets
 
 # UChicago Tier3
-TBD
+/data/mbressan/.conda/envs/photon-jets
 
 # LXPLUS
-TBD
+/eos/user/m/mbressan/.conda/envs/photon-jets
 ```
 
 You can create a symlink/alias in your own conda environments with 

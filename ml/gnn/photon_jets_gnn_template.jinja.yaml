@@ -107,10 +107,10 @@ data:
       - cell_y_sub_barycenter
       - cell_l
 
-  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}calo_ml_LATEST_TRAIN.h5
-  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}calo_ml_LATEST_VAL.h5
-  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_norm_dict.yaml
-  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}{{ sample_name }}_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}{{ sample_name }}_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ sample_name }}_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ sample_name }}_class_dict.yaml
 
   batch_size: {{ batch_size|default(256) }}
   num_workers: {{ num_workers|default(2) }}

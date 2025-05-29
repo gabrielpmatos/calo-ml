@@ -16,6 +16,7 @@ ml/pfn/plots/*
 # GNN files
 ml/gnn/logs/*
 ml/gnn/optuna/*.db
+ml/gnn/optuna/*/*.db
 ml/gnn/plots/*
 
 # Samples
