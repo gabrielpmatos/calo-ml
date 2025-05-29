@@ -31,6 +31,10 @@ dependencies:
   - tensorflow==2.17.0
   - pytorch
 
+  # Hyperparemeter scans
+  - optuna
+  - jinja2
+
   # Linting
   - ruff
   - pre-commit
