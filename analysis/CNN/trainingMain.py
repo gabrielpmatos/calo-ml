@@ -8,11 +8,10 @@ import time
 import gc  # For garbage collection
 import os.path
 import pandas as pd
-
+import argparse
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
 
 # from CNNs.multiS3Layers import CalorimeterCNN
-from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 
@@ -25,7 +24,29 @@ TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 VAL_PATH = MAIN_PATH + "/preprocessed/val_data_metadata.json"
 
 # Create output directory for plots and models
-os.makedirs("output", exist_ok=True)
+output_dir = "output"
+
+
+def create_model(model_name, input_shape):
+    """Factory function to create models based on name"""
+    if model_name == "MSAL":
+        from CNNs.multiStreamCNN import CalorimeterCNN
+
+        return CalorimeterCNN(input_shape=input_shape)
+    elif model_name == "MS3L":
+        from CNNs.multiS3Layers import CalorimeterCNN
+
+        return CalorimeterCNN(input_shape=input_shape)
+    elif model_name == "SSAL":
+        from CNNs.singleStreams import CalorimeterCNN
+
+        return CalorimeterCNN(input_shape=input_shape)
+    elif model_name == "SS3L":
+        from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+
+        return SingleStreamCNN_FirstThreeLayers(input_shape=input_shape)
+    else:
+        raise ValueError(f"Unknown model: {model_name}")
 
 
 def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", starting_epoch=0, learning_rate=0.001):
@@ -165,7 +186,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
             }
 
             stats_df = pd.DataFrame([stats_data])
-            csv_path = "output/training_stats.csv"
+            csv_path = f"{output_dir}/training_stats.csv"
 
             # Append to existing CSV or create new one
             if os.path.exists(csv_path):
@@ -181,16 +202,16 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
 
             # Plot training curves every 5 epochs
             if (epoch + 1) % 5 == 0 or epoch == n_epochs - 1:
-                plot_training_curves(history, save_path=f"output/curves_epoch_{epoch+1}.png")
+                plot_training_curves(history, save_path=f"{output_dir}/curves_epoch_{epoch+1}.png")
                 # save the best model every 5 epochs
                 best_model = model.state_dict().copy()
-                torch.save(best_model, "output/best_model.pth")
+                torch.save(best_model, f"{output_dir}/best_model.pth")
 
             # Early stopping check
             if epoch_val_loss < best_val_loss:
                 best_val_loss = epoch_val_loss
                 best_model = model.state_dict().copy()
-                torch.save(best_model, "output/best_model.pth")
+                torch.save(best_model, f"{output_dir}/best_model.pth")
                 patience_counter = 0
             else:
                 patience_counter += 1
@@ -223,8 +244,8 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
             "history": history,
             "best_val_loss": best_val_loss,
         }
-        torch.save(interrupted_checkpoint, "output/interrupted_model.pth")
-        print("Interrupted model state saved to 'output/interrupted_model.pth'")
+        torch.save(interrupted_checkpoint, f"{output_dir}/interrupted_model.pth")
+        print(f"Interrupted model state saved to '{output_dir}/interrupted_model.pth'")
 
     # Load best model (outside try-except to ensure this happens either way)
     if best_model is not None:
@@ -234,14 +255,12 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
     # Calculate ROC curve using validation data
     all_outputs = np.vstack(all_outputs)
     all_targets = np.vstack(all_targets)
-    plot_roc_curve(all_outputs, all_targets, save_path="output/validation_roc_curve.png")
+    plot_roc_curve(all_outputs, all_targets, save_path=f"{output_dir}/validation_roc_curve.png")
     return model, history
 
 
 def main():
     """Main function using preprocessed data"""
-    # Parse command line arguments
-    import argparse
 
     parser = argparse.ArgumentParser(description="Train CNN model for calorimeter data")
     parser.add_argument(
@@ -254,18 +273,28 @@ def main():
         default=0.001,
         help="Learning rate for training (default: 0.001, use 0.0001 for fine-tuning)",
     )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default="MS3L",
+        choices=["MSAL", "MS3L", "SSAL", "SS3L"],
+        help="Model architecture to use (default: MS3L)",
+    )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
     parser.add_argument("--epochs", type=int, default=20, help="Number of epochs to train (default: 10)")
+
     parser.add_argument(
         "--model-path",
         type=str,
-        default="output/final_model.pth",
-        help="Path to saved model for continued training (default: output/final_model.pth)",
+        help="Path to saved model for continued training",
     )
     args = parser.parse_args()
+    output_dir = f"output/{args.model}"
+    os.makedirs(output_dir, exist_ok=True)
+    if not args.model_path:
+        args.model_path = f"{output_dir}/final_model.pth"
 
     # Create output directory
-    os.makedirs("output", exist_ok=True)
 
     # Clear GPU memory first
     if torch.cuda.is_available():
@@ -277,7 +306,8 @@ def main():
     print(f"Using device: {device}")
 
     grid_size = 32
-    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))
+    print(f"Creating {args.model} model...")
+    model = create_model(args.model, input_shape=(6, grid_size, grid_size))
 
     # Load previous model if continuing training
     starting_epoch = 0
@@ -289,8 +319,8 @@ def main():
         else:
             print(f"Warning: Model file {args.model_path} not found. Starting with a new model.")
         # if the path alrady exists, load the training stats
-        if os.path.exists("output/training_stats.csv"):
-            existing_stats = pd.read_csv("output/training_stats.csv")
+        if os.path.exists(f"{output_dir}/training_stats.csv"):
+            existing_stats = pd.read_csv(f"{output_dir}/training_stats.csv")
             starting_epoch = existing_stats["epoch"].max() if len(existing_stats) > 0 else 0
             print(f"Continuing from epoch {starting_epoch}")
     print("cleared the path statement")
@@ -311,18 +341,16 @@ def main():
     MEM_CHUNK = 200
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
 
-    # Create training data loader with reduced batch size if needed
-    batch_size = args.batch_size  # Start with smaller batch size
+    batch_size = args.batch_size
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=False,
-        num_workers=3,  # Reduce workers
+        num_workers=1,
         pin_memory=(device == "cuda"),
-        persistent_workers=False,  # Disable for now
+        persistent_workers=False,
     )
 
-    # Create validation dataset only when needed
     print("Loading validation dataset...")
     val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
     val_loader = DataLoader(
@@ -349,7 +377,7 @@ def main():
     )
 
     # Plot final training curves
-    plot_training_curves(history, save_path="output/final_training_curves.png")
+    plot_training_curves(history, save_path=f"{output_dir}/final_training_curves.png")
 
     # Evaluate on test set
     print("Evaluating on test set...")
@@ -362,7 +390,7 @@ def main():
 
     # Save model
     model_filename = "continued_model.pth" if args.continue_training else "final_model.pth"
-    save_path = f"output/{model_filename}"
+    save_path = f"{output_dir}/{model_filename}"
     torch.save(trained_model.state_dict(), save_path)
     print(f"Model saved to {save_path}")
 
