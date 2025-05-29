@@ -16,7 +16,8 @@ def write_configs():
     # Define the configurations, devices is optional and will default to 1
     configs = []
 
-    configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none'})
+    configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False})
+    configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True})
 
     configs_dir = "configs"
     env = jinja2.Environment(loader=jinja2.FileSystemLoader("."))

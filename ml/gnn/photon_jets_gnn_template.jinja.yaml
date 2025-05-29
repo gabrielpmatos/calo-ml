@@ -14,7 +14,7 @@ model:
       init_nets:
         - input_name: consts
           dense_config:
-            input_size: {% if input_vars|default("some") == "none" %}5{% elif input_vars == "some" %}8{% elif input_vars == "all" %}17{% endif %}
+            input_size: {% if input_vars|default("some") == "none" %}6{% elif input_vars == "some" %}9{% elif input_vars == "all" %}18{% endif %}
             output_size: &embed_dim {{ embed_factor * num_heads|default(32) }}
             hidden_layers: [{% for i in dense_hidden_layers|default([128, 64]) %}{{ i }}{% if not loop.last %}, {% endif %}{% endfor %}]
             activation: &activation {{ activation_fn|default("SiLU") }}
@@ -46,6 +46,7 @@ model:
                 input_name: jets
                 label: truth_label
                 class_names: ["gamma", "alp"]
+                weight: 1
                 loss:
                   class_path: torch.nn.CrossEntropyLoss
                 dense_config: &task_dense_config
@@ -60,6 +61,16 @@ model:
                 name: alp_mass_regression
                 input_name: jets
                 targets: particle_m
+                weight: {{ regression_weight|default(1) }}
+                {% if log_mass|default(false) %}
+                scaler:
+                  class_path: salt.utils.scalers.RegressionTargetScaler
+                  init_args:
+                    scales:
+                      particle_m:
+                        op: log
+                        x_off: 0.01
+                {% endif %}
                 loss: L1Loss
                 dense_config:
                   input_size: *out_dim
@@ -72,6 +83,7 @@ data:
   variables:
     jets:
       {% if input_vars|default("some") == "none" %}- max_e_cell_e
+      - Cal_e
       {% elif input_vars == "some" %}- max_e_cell_e
       - w_s3
       - f_side
@@ -91,14 +103,14 @@ data:
       - E_ratio{% endif %}
     consts:
       - cell_e
-      - cell_x
-      - cell_y
+      - cell_x_sub_barycenter
+      - cell_y_sub_barycenter
       - cell_l
 
-  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_TRAIN.h5
-  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}alp_gamma_50_300_GeV_hadd_VAL.h5
-  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_norm_dict.yaml
-  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}calo_ml_LATEST_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/{{ mass_sel|default("") }}calo_ml_LATEST_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_class_dict.yaml
 
   batch_size: {{ batch_size|default(256) }}
   num_workers: {{ num_workers|default(2) }}

@@ -96,6 +96,7 @@ def objective(trial):
         "dropout_rate": trial.suggest_float("dropout_rate", 0.05, 0.1, log=True),
         "batch_size": trial.suggest_categorical("batch_size", [32, 64, 128]),
         "input_vars": trial.suggest_categorical("input_vars", ["some", "all", "none"]),
+        "regression_weight": [0.5,1,1,5],
         "mass_sel" : mass_sel,
         # "accelerator": "cpu",
     }
