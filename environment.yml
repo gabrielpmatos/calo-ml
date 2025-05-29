@@ -35,6 +35,9 @@ dependencies:
   - optuna
   - jinja2
 
+  # Interpretability
+  - shap
+
   # Linting
   - ruff
   - pre-commit
