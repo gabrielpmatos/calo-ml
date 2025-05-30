@@ -143,6 +143,7 @@ class ChunkedPreprocessedDataset(Dataset):
         grid = chunk_data["grids"][local_idx].cpu()
         label = chunk_data["labels"][local_idx].cpu()
         if grid.is_sparse:
+            print("Converting sparse grid to dense format")
             grid = grid.to_dense()
 
         return grid, label

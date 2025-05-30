@@ -721,50 +721,8 @@ GOAL: Submit at least one job by today
 3. Write out jobs
 4.
 
-systemctl --user start tmux.service
-
-login to the same node each time, this is lxplus9
-
-turn off computer on for 24 hours
-
-```
-# it's possible that the way that my way im binning my data up
-
-# i might be be changing the energy values.
-
-# go with the finest binning possible.
-
-# can i go down to autoressing to the finest layer where i get the strip information
 
 
+lxplus908.cern.ch
 
-# I can set that up through CONDOR and run from there
-```
-
-splitting up the mass ranges reduces the statistics for the transformer.
-- Would be a time crunch though
-Moving towards getting this published
-Clean up cache directories theres 200gb in tehre oh god
-Then hyperparam tuning for new data, then after that noise model
-
-There's also coming pi0 data coming in for the new data, it should look pretty similar. We'd get the cell level data. That'll let us have 1:1 comparisons.
-
-64, 128, finest resolution on the strips
-- maybe do the 64 first then pivot based on that
-
-SEPARATE, poster meeting discussion thing with Lauren
-
-Can try to addon to the CNS spring thing that they do. We can try to tack onto that, but it might be too big and ambitious
-The department has a huge hosting. budget. if we can convince them that it's a non-lobbying, good will sewing thing, bring like a government official to come judge. We can make it a whole thing to stir up interest.
-APS can give us swag and whatnot to give to winners
-Department would fund giving posters and the actual spectacle.
-- invite alumni, take winners and congressman afterwards or something
-
-We can try and invite our senator cause he's into CHIPs
-in science.
-
-He also has the influence to make professors required to attend. Make the lab classes give out like extra credit for attendance.
-Build it as like community building, require something out of labs.
-Like an outreach poster session for people to learn how to practice funding pitches.
-We can also have booths setup about why the field matters, hand out pamphlets. Invite local government and tell them .
-Laguna has outreach goals.
+[Lauren May 30th](../../../Lauren%20May%2030th.md)
