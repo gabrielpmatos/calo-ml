@@ -129,7 +129,8 @@ def preprocess_dataset(
                         # Save chunk
                         torch.save(
                             {
-                                "grids": grids_tensor,
+                                "grids": current_chunk,
+                                # list of sparse tensors i think
                                 "labels": labels_tensor,
                                 "chunk_idx": chunk_idx,
                                 "x_min": x_min,
@@ -138,6 +139,8 @@ def preprocess_dataset(
                                 "y_max": y_max,
                                 "normalization": normalization,
                                 "grid_size": grid_size,
+                                "is_sparse": True,
+                                # HEY AZAL NEW LABEL! Backwards compatibility
                             },
                             chunk_file,
                         )
@@ -353,18 +356,21 @@ def create_grid_vectorized(x, y, e, layer, x_bins, y_bins, grid_size):
 
     if len(e_valid) == 0:
         # No valid cells, return zeros
-        return torch.zeros((6, grid_size, grid_size), dtype=torch.float32)
+        indices = torch.LongTensor([[], [], []])
+        values = torch.FloatTensor([])
+        return torch.sparse_coo_tensor(indices, values, (6, grid_size, grid_size))
 
     # Digitize coordinates
     x_idx = np.clip(np.digitize(x_valid, x_bins) - 1, 0, grid_size - 1)
     y_idx = np.clip(np.digitize(y_valid, y_bins) - 1, 0, grid_size - 1)
-    l_idx = np.clip(l_valid - 1, 0, 5)  # 0-5 for 6 layers
+    l_idx = np.clip(l_valid - 1, 0, 5)
 
+    indices = torch.LongTensor(np.vstack([l_idx, x_idx, y_idx]))
+    values = torch.FloatTensor(e_valid)
     # Create energy grid with vectorized filling
-    grid = np.zeros((6, grid_size, grid_size), dtype=np.float32)
-    np.add.at(grid, (l_idx, x_idx, y_idx), e_valid)
 
-    return torch.FloatTensor(grid)
+    sparse_grid = torch.sparse_coo_tensor(indices, values, (6, grid_size, grid_size))
+    return sparse_grid
 
 
 class PreprocessedDataset(Dataset):

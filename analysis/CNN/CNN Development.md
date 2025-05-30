@@ -644,12 +644,77 @@ SSAL
 
 ### Possible other steps
 If I want to pursue the router method, to see if it has water I first need to train specialist networks concurrent to each other. Than ontop of that I need to train a router network. If those all work out I'll flush out the meat.
+(214) 755-1142
+
+0- MS3L
+1- SSAL
+2- SS3L
+3- MSAL
+
+
+| tmux session number | Model | Epochs | Time Per | Est Total | Completion |
+| ------------------- | ----- | ------ | -------- | --------- | ---------- |
+| 0                   | MS3L  | 30     | 20       | 10hrs     | ~8am       |
+| 1                   | SSAL  | 30     | 17       | 10hrs     | ~8am       |
+| 2                   | SS3L  | 30     |          |           | ~9am       |
+| 3                   | MSAL  | 30     | 20       |           | ~9am       |
+|                     |       |        |          |           |            |
+
+
 ## Gabe New Data
 
 First I need to be on lxplus regardless since gpu1 is down
+lxplus preprocess command
+
+| Item  | Dir                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------- |
+| TEST  | /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5  |
+| TRAIN | /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5 |
+| VAL   | /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5   |
+
+```
+ python preprocess.py --out-dir $ALP_DATA_PATH --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5"
+```
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250530000655.png)
+*Seen above is MS3L trained on the new Gabe Data, early stopping was triggered after 12 epochs*.
+
+Testing Gabe's smearing hypothesis: If the particles are in motion, then maybe the showers themselfes when binned just lose that critical information.
+>The lower masses for sure will impact the performance, but I don't understand why it would perform worse than just a DNN on the cells. We should check the preprocessing you are doing and make sure that it makes sense given that these new samples the position of the shower is "smeared" because we move the particle gun around
+>If I had to guess that's probably where the performance is suffering. Though maybe because for the CNN we have to "re-bin" the data, it's smearing the shower and making it more difficult to classify
+
+To do this, I first wanted to personally visualize the binning and see if an increased binning resolution did in fact help.
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250530000754.png)
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250530000759.png)
+It seems like it does! The ALP is clearly smeared, and the smearing isn't obvious with the lower binning. Note that I selected a random ALP high mass event to visualize above so that my human eye could distinguish the differences.
+
+After confirming this was worth training time, I wrote some code to allow me to toggle early stopping off (it was a bit of a pain when I'm not on a time crunch).
+
+On top of that, I modified all the files to do with the grid sizing to now be 32.
+
+Steps to train are
+1. New preprocessing of the tensors
+2. Run training! early stopping off, epochs 20
+I'm gonna run this training on the SSAL to hopefully get it in by group meeting.
+```
+python preprocess.py --out-dir $ALP_DATA_PATH/preprocess --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --grid-size 64
+```
+
+Training command
+```
+python trainingMain.py --early-stopping False --epochs 20 --model SSAL
+```
+
+
 ## Condor
 
 Find repo with condor data
 Outline what i need to go
 GOAL: Submit at least one job by today
-(214) 755-1142
+
+1. Download Gabe's data to UChicago (Shower)
+	- Woudl it be faster to pull directly without preprocesing agian
+	- `rsync -avz azamer@lxplus.cern.ch:/eos/user/a/azamer/data/ALP_HDF5/preprocessed/ /data/azamer/ALP_HDF5/preprocessed`
+2. Setup conda env (Shower)
+3. Write out jobs
+4.
