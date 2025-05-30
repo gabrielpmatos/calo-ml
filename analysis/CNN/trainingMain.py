@@ -54,8 +54,8 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
     """"
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
-    """"
-    
+    """
+
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
