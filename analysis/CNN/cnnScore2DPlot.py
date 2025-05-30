@@ -18,38 +18,40 @@ from rocCurveAnalysis import get_predictions_with_mass
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Set paths
-TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
+MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
+TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 PLOT_DIR = "./output/score_mass_heatmaps"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions
 MODEL_CONFIGS = {
-    "MSAL": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/MSAL/best_model.pth",
-        "model_class": MultiStreamCNN,
-        "name": "Multi-Stream All Layers",
-    },
+    # "MSAL": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/MSAL/best_model.pth",
+    #     "model_class": MultiStreamCNN,
+    #     "name": "Multi-Stream All Layers",
+    # },
     "MS3L": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/MS3L/best_model.pth",
+        "path": "./output/MS3L/final_model.pth",
         "model_class": MultiStreamThreeLayers,
         "name": "Multi-Stream 3 Layers",
     },
     "SSAL": {
-        "path": "/code/azamer/calo-ml/analysis/CNN/oldDataModels/SSAL/best_model.pth",
+        "path": "./output/SSAL/final_model.pth",
         "model_class": SingleStreamCNN,
         "name": "Single-Stream All Layers",
     },
-    "SS3L": {
-        "path": "/code/azamer/calo-ml/analysis/CNNoldDataModels/SS3L/best_model.pth",
-        "model_class": SingleStreamCNN_FirstThreeLayers,
-        "name": "Single-Stream 3 Layers",
-    },
+    # "SS3L": {
+    #     "path": "/code/azamer/calo-ml/analysis/CNNoldDataModels/SS3L/best_model.pth",
+    #     "model_class": SingleStreamCNN_FirstThreeLayers,
+    #     "name": "Single-Stream 3 Layers",
+    # },
 }
 
 
 def load_model(config, device):
     """Load model with specified architecture and weights"""
-    model = config["model_class"](input_shape=(6, 32, 32))
+    grid_size = 64
+    model = config["model_class"](input_shape=(6, grid_size, grid_size))
     model.load_state_dict(torch.load(config["path"], map_location=device))
     model.to(device)
     model.eval()
@@ -330,7 +332,7 @@ def main():
     test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
 
     # Path to raw HDF5 file for mass information
-    raw_h5_path = "/data/azamer/ALP_HDF5/alp_gamma_50_300_GeV_merged_TEST.h5"
+    raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
 
     # Process each model
     for model_key, config in MODEL_CONFIGS.items():

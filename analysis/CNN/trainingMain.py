@@ -49,11 +49,13 @@ def create_model(model_name, input_shape):
         raise ValueError(f"Unknown model: {model_name}")
 
 
-def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", starting_epoch=0, learning_rate=0.001):
-    """
+def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
+                 starting_epoch=0, learning_rate=0.001,early_stopping=True):
+    """"
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
-    """
+    """"
+    
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
@@ -208,7 +210,9 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
                 torch.save(best_model, f"{output_dir}/best_model.pth")
 
             # Early stopping check
-            if epoch_val_loss < best_val_loss:
+            if epoch_val_loss < best_val_loss or not early_stopping:
+                # if the validation loss improved, save the model
+                # or if early stopping is not enabled then save the model regardless
                 best_val_loss = epoch_val_loss
                 best_model = model.state_dict().copy()
                 torch.save(best_model, f"{output_dir}/best_model.pth")
@@ -219,10 +223,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
                     print("Early stopping triggered")
                     break
 
-            # Learning rate scheduling
             scheduler.step(epoch_val_loss)
-
-            # Explicit garbage collection
             gc.collect()
             torch.cuda.empty_cache() if torch.cuda.is_available() else None
 
@@ -260,6 +261,7 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda", sta
 
 
 def main():
+    global output_dir
     """Main function using preprocessed data"""
 
     parser = argparse.ArgumentParser(description="Train CNN model for calorimeter data")
@@ -288,6 +290,12 @@ def main():
         type=str,
         help="Path to saved model for continued training",
     )
+    parser.add_argument(
+        "--early-stopping",
+        type=bool,
+        help="whether the training should stop early if the validation loss does not improve over one epoch",
+        default=True,
+    )
     args = parser.parse_args()
     output_dir = f"output/{args.model}"
     os.makedirs(output_dir, exist_ok=True)
@@ -305,7 +313,9 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
-    grid_size = 32
+    grid_size = 64
+    # Updated to increase the availible spacial resolution
+
     print(f"Creating {args.model} model...")
     model = create_model(args.model, input_shape=(6, grid_size, grid_size))
 
@@ -367,6 +377,7 @@ def main():
         device=device,
         starting_epoch=starting_epoch,
         learning_rate=args.learning_rate,
+        early_stopping=args.early_stopping,
     )
 
     # Only load test dataset after training

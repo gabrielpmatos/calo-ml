@@ -7,17 +7,19 @@ from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.singleStreams import CalorimeterCNN
+from CNNs.multiS3Layers import CalorimeterCNN
 
 # paths
-TEST_PATH = "/data/azamer/ALP_HDF5/preprocessed/test_data_metadata.json"
-MODEL_PATH = "./oldDataModels/SSAL/final_model.pth"
+MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
+TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 
+MODEL_PATH = "./output/MS3L/final_model.pth"
 
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
-    model = CalorimeterCNN(input_shape=(6, 32, 32))  # Assuming 32x32 grid size
+    grid_size = 64  
+    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))  #
     model.to(device)
 
     # Load the saved weights
@@ -30,7 +32,7 @@ def load_model(model_path, device):
 
 def get_raw_h5_path(metadata_path):
     """Get the original HDF5 file path"""
-    raw_h5_path = "/data/azamer/ALP_HDF5/alp_gamma_50_300_GeV_merged_TEST.h5"
+    raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
     return raw_h5_path
 
 
