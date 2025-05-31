@@ -94,13 +94,24 @@ class ChunkedPreprocessedDataset(Dataset):
         try:
             # Load with weights_only=False to handle numpy arrays
             chunk_data = torch.load(chunk_file, weights_only=False, map_location="cpu")
+            if "grids" in chunk_data:
+                dense_grids = []
+                for grid in chunk_data["grids"]:
+                    if hasattr(grid, 'is_sparse') and grid.is_sparse:
+                        dense_grids.append(grid.to_dense())
+                    else:
+                        dense_grids.append(grid)
+                chunk_data["grids"] = dense_grids
+            else:
+                if torch.is_tensor(chunk_data["grids"]) and chunk_data["grids"].is_sparse:
+                        chunk_data["grids"] = chunk_data["grids"].to_dense()
             self.chunks[chunk_idx] = chunk_data
             self.chunk_usage.append(chunk_idx)
 
             # Ensure all tensors are on CPU
             for key, value in self.chunks[chunk_idx].items():
                 if isinstance(value, torch.Tensor):
-                    self.chunks[chunk_idx][key] = value.cpu()
+                    self.chunks[chunk_idx][key] = value
 
             print(f"Loaded chunk {chunk_idx+1}/{self.n_chunks} into memory")
 
@@ -139,11 +150,10 @@ class ChunkedPreprocessedDataset(Dataset):
         if local_idx >= len(chunk_data["grids"]):
             raise IndexError(f"Local index {local_idx} out of range for chunk {chunk_idx}")
 
-        # Get grid and label, ensuring they're on CPU
         grid = chunk_data["grids"][local_idx].cpu()
         label = chunk_data["labels"][local_idx].cpu()
-        if grid.is_sparse:
-            print("Converting sparse grid to dense format")
+
+        if hasattr(grid, 'is_sparse') and grid.is_sparse:
             grid = grid.to_dense()
 
         return grid, label

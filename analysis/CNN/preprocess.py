@@ -365,6 +365,20 @@ def create_grid_vectorized(x, y, e, layer, x_bins, y_bins, grid_size):
     y_idx = np.clip(np.digitize(y_valid, y_bins) - 1, 0, grid_size - 1)
     l_idx = np.clip(l_valid - 1, 0, 5)
 
+
+    # it's possible that the way that my way im binning my data up
+    # i might be be changing the energy values. 
+    # go with the finest binning possible. 
+    # can i go down to autoressing to the finest layer where i get the strip information
+
+    # I can set that up through CONDOR and run from there
+    # 
+    # tes
+
+    # 
+
+
+
     indices = torch.LongTensor(np.vstack([l_idx, x_idx, y_idx]))
     values = torch.FloatTensor(e_valid)
     # Create energy grid with vectorized filling

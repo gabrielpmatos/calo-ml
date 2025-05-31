@@ -10,7 +10,7 @@ import os.path
 import pandas as pd
 import argparse
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
-
+from directLoader import DirectHDF5Dataset
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
@@ -347,25 +347,38 @@ def main():
     print(model)
 
     # Only create the training dataset first
-    print("Loading training dataset...")
-    MEM_CHUNK = 200
+    print("Loading training dataset...") 
+    HDF_PATH = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_"
+    hdf5Paths = {
+        "train": HDF_PATH + "TRAIN.h5",
+        "test": HDF_PATH + "TEST.h5",
+        "val": HDF_PATH + "VAL.h5",
+    }
+    MEM_CHUNK = 80
+
+    normalization = "cluster"
+    
     train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
+    # train_dataset = DirectHDF5Dataset(hdf5Paths["train"],grid_size,normalization)
 
     batch_size = args.batch_size
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
         shuffle=False,
-        num_workers=1,
+        num_workers=0,
         pin_memory=(device == "cuda"),
         persistent_workers=False,
     )
 
     print("Loading validation dataset...")
     val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
+    # val_dataset = DirectHDF5Dataset(hdf5Paths["val"],grid_size,normalization)
+
     val_loader = DataLoader(
         val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
     )
+
 
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
@@ -383,6 +396,7 @@ def main():
     # Only load test dataset after training
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
+    # test_dataset = DirectHDF5Dataset(hdf5Paths["test"],grid_size,normalization)
     test_loader = DataLoader(
         test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
     )
