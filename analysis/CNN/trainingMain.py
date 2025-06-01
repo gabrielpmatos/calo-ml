@@ -354,7 +354,7 @@ def main():
         "test": HDF_PATH + "TEST.h5",
         "val": HDF_PATH + "VAL.h5",
     }
-    MEM_CHUNK = 80
+    MEM_CHUNK = 50
 
     normalization = "cluster"
     

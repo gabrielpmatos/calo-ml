@@ -108,7 +108,7 @@ def preprocess_dataset(
                         e = consts_batch[i]["cell_e"]
 
                     # Create grid
-                    grid = create_grid_vectorized(x, y, e, layer, x_bins, y_bins, grid_size)
+                    grid = create_grid(x, y, e, layer, x_bins, y_bins, grid_size)
                     batch_grids.append(grid)
 
                 # Add to current chunk
@@ -345,7 +345,7 @@ def calculate_coordinate_ranges(h5file, n_events, batch_size, normalization, ver
     return x_min, x_max, y_min, y_max
 
 
-def create_grid_vectorized(x, y, e, layer, x_bins, y_bins, grid_size):
+def create_grid(x, y, e, layer, x_bins, y_bins, grid_size):
     """Vectorized grid creation (faster than iterative approach)"""
     # Filter cells with non-zero energy
     valid = e > 0
@@ -370,15 +370,11 @@ def create_grid_vectorized(x, y, e, layer, x_bins, y_bins, grid_size):
     # i might be be changing the energy values. 
     # go with the finest binning possible. 
     # can i go down to autoressing to the finest layer where i get the strip information
-
     # I can set that up through CONDOR and run from there
     # 
     # tes
 
     # 
-
-
-
     indices = torch.LongTensor(np.vstack([l_idx, x_idx, y_idx]))
     values = torch.FloatTensor(e_valid)
     # Create energy grid with vectorized filling
