@@ -7,13 +7,13 @@ from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.multiS3Layers import CalorimeterCNN
+from CNNs.singleStreams import CalorimeterCNN
 
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 
-MODEL_PATH = "./output/MS3L/final_model.pth"
+MODEL_PATH = "./output/SSAL/continued_model.pth"
 
 def load_model(model_path, device):
     """Load the trained model"""

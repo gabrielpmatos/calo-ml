@@ -13,7 +13,7 @@ from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, eval
 from directLoader import DirectHDF5Dataset
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-
+from spCNN.spConvDataset import SpConvDataset, get_dataloader
 
 # Define paths
 # MAIN_PATH = "/data/azamer/ALP_HDF5/"
@@ -45,8 +45,12 @@ def create_model(model_name, input_shape):
         from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
 
         return SingleStreamCNN_FirstThreeLayers(input_shape=input_shape)
+    elif model_name == "SpConv_SS3L":
+        from spCNN.SS3L import CalorimeterCNN
+        return CalorimeterCNN(input_shape=input_shape)
     else:
         raise ValueError(f"Unknown model: {model_name}")
+
 
 
 def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
@@ -96,8 +100,13 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
                 # Forward/backward pass timing
                 compute_start = time.time()
 
-                data = data.to(device)
-                targets = targets.to(device).float().view(-1, 1)
+                if hasattr(data, 'features'):  
+                    # SpConv tensor
+                    targets = targets.float().view(-1, 1)  
+                    # targets already on device
+                else: 
+                    data = data.to(device)
+                    targets = targets.to(device).float().view(-1, 1)
 
                 optimizer.zero_grad()
                 outputs = model(data)
@@ -144,8 +153,11 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
 
             with torch.no_grad():
                 for data, targets in val_loader:
-                    data = data.to(device)
-                    targets = targets.to(device).float().view(-1, 1)
+                    if hasattr(data, 'features'):  # SpConv tensor
+                        targets = targets.float().view(-1, 1)
+                    else:  # Regular tensor  
+                        data = data.to(device)
+                        targets = targets.to(device).float().view(-1, 1)
 
                     outputs = model(data)
                     val_loss += criterion(outputs, targets).item()
@@ -279,7 +291,7 @@ def main():
         "--model",
         type=str,
         default="MS3L",
-        choices=["MSAL", "MS3L", "SSAL", "SS3L"],
+        choices=["MSAL", "MS3L", "SSAL", "SS3L","SpConv_SS3L"],
         help="Model architecture to use (default: MS3L)",
     )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
@@ -315,9 +327,12 @@ def main():
 
     grid_size = 64
     # Updated to increase the availible spacial resolution
-
+    batch_size = args.batch_size
     print(f"Creating {args.model} model...")
-    model = create_model(args.model, input_shape=(6, grid_size, grid_size))
+    if args.model == "SpConv_SS3L":
+        model = create_model(args.model, input_shape=(3, grid_size, grid_size))  # Only 3 layers
+    else:
+        model = create_model(args.model, input_shape=(6, grid_size, grid_size)) 
 
     # Load previous model if continuing training
     starting_epoch = 0
@@ -358,27 +373,64 @@ def main():
 
     normalization = "cluster"
     
-    train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
-    # train_dataset = DirectHDF5Dataset(hdf5Paths["train"],grid_size,normalization)
+    if args.model == "SpConv_SS3L":
+        # Use SpConv dataset and loader
+        SPCONV_PATH = MAIN_PATH + "/spConv"  # or wherever you put SpConv data
+        TRAIN_PATH = SPCONV_PATH + "/preprocessed/train_data_metadata_spconv.json"
+        TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
+        VAL_PATH = SPCONV_PATH + "/preprocessed/val_data_metadata_spconv.json"
+        train_dataset = SpConvDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
+        train_loader = get_dataloader(
+            train_dataset, 
+            batch_size=batch_size, 
+            device=device, 
+            shuffle=False, 
+            num_workers=0
+        )
+        
+        val_dataset = SpConvDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
+        val_loader = get_dataloader(
+            val_dataset, 
+            batch_size=batch_size, 
+            device=device, 
+            shuffle=False, 
+            num_workers=0
+        )
+        
+        test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
+        test_loader = get_dataloader(
+            test_dataset, 
+            batch_size=batch_size, 
+            device=device, 
+            shuffle=False, 
+            num_workers=0
+        )
+    else:
+        # Use original dataset and loader
+        train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
+        train_loader = DataLoader(
+            train_dataset,
+            batch_size=batch_size,
+            shuffle=False,
+            num_workers=1,
+            pin_memory=(device == "cuda"),
+            persistent_workers=False,
+        )
 
-    batch_size = args.batch_size
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=batch_size,
-        shuffle=False,
-        num_workers=0,
-        pin_memory=(device == "cuda"),
-        persistent_workers=False,
-    )
+        print("Loading validation dataset...")
+        val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
+        # val_dataset = DirectHDF5Dataset(hdf5Paths["val"],grid_size,normalization)
 
-    print("Loading validation dataset...")
-    val_dataset = ChunkedPreprocessedDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
-    # val_dataset = DirectHDF5Dataset(hdf5Paths["val"],grid_size,normalization)
-
-    val_loader = DataLoader(
-        val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
-    )
-
+        val_loader = DataLoader(
+            val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
+        )
+            # Only load test dataset after training
+        print("Loading test dataset...")
+        test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
+        # test_dataset = DirectHDF5Dataset(hdf5Paths["test"],grid_size,normalization)
+        test_loader = DataLoader(
+            test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
+        )
 
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
@@ -393,14 +445,7 @@ def main():
         early_stopping=args.early_stopping,
     )
 
-    # Only load test dataset after training
-    print("Loading test dataset...")
-    test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
-    # test_dataset = DirectHDF5Dataset(hdf5Paths["test"],grid_size,normalization)
-    test_loader = DataLoader(
-        test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
-    )
-
+    
     # Plot final training curves
     plot_training_curves(history, save_path=f"{output_dir}/final_training_curves.png")
 

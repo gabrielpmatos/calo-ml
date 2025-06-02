@@ -30,13 +30,13 @@ MODEL_CONFIGS = {
     #     "model_class": MultiStreamCNN,
     #     "name": "Multi-Stream All Layers",
     # },
-    "MS3L": {
-        "path": "./output/MS3L/final_model.pth",
-        "model_class": MultiStreamThreeLayers,
-        "name": "Multi-Stream 3 Layers",
-    },
+#    "MS3L": {
+#        "path": "./output/MS3L/final_model.pth",
+#        "model_class": MultiStreamThreeLayers,
+#        "name": "Multi-Stream 3 Layers",
+#    },
     "SSAL": {
-        "path": "./output/SSAL/final_model.pth",
+        "path": "./output/SSAL/continued_model.pth",
         "model_class": SingleStreamCNN,
         "name": "Single-Stream All Layers",
     },
