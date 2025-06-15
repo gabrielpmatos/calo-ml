@@ -22,7 +22,7 @@ def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64
-    model = CalorimeterCNN(input_shape=(3, grid_size, grid_size))  #
+    model = CalorimeterCNN(input_shape=(1, grid_size, grid_size))  #
     model.to(device)
 
     # Load the saved weights
