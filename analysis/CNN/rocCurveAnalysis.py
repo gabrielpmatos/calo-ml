@@ -15,14 +15,14 @@ from CNNs.singleStreams import CalorimeterCNN
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 
-MODEL_PATH = "./output/SSAL/final_model.pth"
+MODEL_PATH = "./output/SSAL/continued_model.pth"
 
 
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64
-    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))  #
+    model = CalorimeterCNN(input_shape=(1, grid_size, grid_size))  #
     model.to(device)
 
     # Load the saved weights
