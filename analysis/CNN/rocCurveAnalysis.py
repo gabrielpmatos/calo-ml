@@ -5,7 +5,7 @@ import h5py
 import os
 import matplotlib.cm as cm
 from torch.utils.data import DataLoader
-
+from sklearn.metrics import roc_curve, auc
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from CNNs.singleStreams import CalorimeterCNN
 # from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset, get_dataloader
@@ -100,6 +100,156 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
         print(f"Retrieved {len(masses)} mass values")
 
     return all_preds, all_labels, masses, valid_indices
+
+
+def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_point_roc_curves.png"):
+    """
+    Plot ROC curves for binned continuous mass points
+    """
+    plt.figure(figsize=(12, 9))
+
+    # Separate ALP and photon data
+    alp_mask = labels == 1
+    photon_mask = labels == 0
+
+    alp_masses = masses[alp_mask]
+    alp_predictions = predictions[alp_mask]
+
+    photon_predictions = predictions[photon_mask]
+    # photon_labels = labels[photon_mask]
+
+    print(f"Total ALPs: {len(alp_masses)}, Total photons: {len(photon_predictions)}")
+    print(f"ALP mass range: {alp_masses.min():.4f} to {alp_masses.max():.4f} GeV")
+
+    # Plot overall ROC curve first
+    fpr_all, tpr_all, _ = roc_curve(labels, predictions)
+    roc_auc_all = auc(fpr_all, tpr_all)
+    plt.plot(fpr_all, tpr_all, color="black", lw=4, linestyle="dashdot", label=f"All data, AUC = {roc_auc_all:.2f}")
+    print(f"Overall AUC = {roc_auc_all:.2f}")
+
+    # Create quantile-based bins (equal number of ALPs per bin)
+    n_bins = 8  # Reasonable number for visualization
+
+    # Calculate quantiles to create bins with roughly equal ALP counts
+    quantiles = np.linspace(0, 100, n_bins + 1)
+    mass_bin_edges = np.percentile(alp_masses, quantiles)
+
+    # Ensure the edges capture the full range
+    mass_bin_edges[0] = alp_masses.min() - 1e-6
+    mass_bin_edges[-1] = alp_masses.max() + 1e-6
+
+    print(f"\nUsing {n_bins} quantile-based mass bins:")
+    for i in range(n_bins):
+        print(f"  Bin {i+1}: {mass_bin_edges[i]:.4f} to {mass_bin_edges[i+1]:.4f} GeV")
+
+    # Create colormap
+    colors = cm.Blues(np.linspace(0.3, 1.0, n_bins))
+
+    mass_auc_values = []
+
+    # Process each mass bin
+    for i in range(n_bins):
+        bin_min = mass_bin_edges[i]
+        bin_max = mass_bin_edges[i + 1]
+
+        # Find ALPs in this mass bin
+        if i == n_bins - 1:  # Last bin includes the upper edge
+            bin_mask = (alp_masses >= bin_min) & (alp_masses <= bin_max)
+        else:
+            bin_mask = (alp_masses >= bin_min) & (alp_masses < bin_max)
+
+        bin_alp_predictions = alp_predictions[bin_mask]
+        bin_alp_count = len(bin_alp_predictions)
+
+        if bin_alp_count == 0:
+            print(f"  Bin {i+1}: No ALPs found, skipping")
+            continue
+
+        # Combine this bin's ALPs with all photons for ROC calculation
+        combined_predictions = np.concatenate([bin_alp_predictions, photon_predictions])
+        combined_labels = np.concatenate([np.ones(bin_alp_count), np.zeros(len(photon_predictions))])
+
+        # Calculate ROC curve and AUC
+        fpr, tpr, _ = roc_curve(combined_labels, combined_predictions)
+        roc_auc = auc(fpr, tpr)
+
+        # Store results
+        bin_center = (bin_min + bin_max) / 2
+        mass_auc_values.append((bin_center, roc_auc, bin_alp_count, bin_min, bin_max))
+
+        # Plot ROC curve
+        label_text = f"m ∈ [{bin_min:.3f}, {bin_max:.3f}] GeV\nAUC = {roc_auc:.2f}, N = {bin_alp_count}"
+        plt.plot(fpr, tpr, color=colors[i], lw=2, label=label_text)
+
+        print(f"  Bin {i+1}: {bin_alp_count} ALPs, AUC = {roc_auc:.3f}")
+
+    # Add diagonal reference line
+    plt.plot([0, 1], [0, 1], "r--", lw=2, alpha=0.5)
+
+    # Set plot properties
+    plt.xlim([0.0, 1.0])
+    plt.ylim([0.0, 1.05])
+    plt.xlabel("False Positive Rate", fontsize=14)
+    plt.ylabel("True Positive Rate", fontsize=14)
+    plt.title("ROC Curves by ALP Mass Bins (Quantile-Based)", fontsize=16)
+    plt.legend(loc="lower right", fontsize=10, ncol=2)
+    plt.grid(True, alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
+    print(f"ROC curves saved to {save_path}")
+
+    # Plot AUC vs Mass (bin centers)
+    if mass_auc_values:
+        plt.figure(figsize=(12, 6))
+
+        bin_centers = [x[0] for x in mass_auc_values]
+        aucs = [x[1] for x in mass_auc_values]
+        counts = [x[2] for x in mass_auc_values]
+        bin_mins = [x[3] for x in mass_auc_values]
+        bin_maxs = [x[4] for x in mass_auc_values]
+
+        # Create bar plot showing mass ranges
+        bar_widths = [bin_maxs[i] - bin_mins[i] for i in range(len(bin_centers))]
+        bars = plt.bar(
+            bin_centers,
+            aucs,
+            width=bar_widths,
+            alpha=0.7,
+            color=colors[: len(bin_centers)],
+            edgecolor="black",
+            linewidth=1,
+        )
+
+        # Add count labels on bars
+        for i, (bar, count) in enumerate(zip(bars, counts)):
+            height = bar.get_height()
+            plt.text(
+                bar.get_x() + bar.get_width() / 2.0, height + 0.01, f"N={count}", ha="center", va="bottom", fontsize=10
+            )
+
+        plt.xlabel("ALP Mass (GeV)", fontsize=14)
+        plt.ylabel("ROC AUC Score", fontsize=14)
+        plt.title("Model Performance vs. ALP Mass (Quantile-Based Bins)", fontsize=16)
+        plt.grid(True, alpha=0.3)
+        plt.ylim(0, 1.05)
+
+        # Add trend line
+        if len(bin_centers) > 2:
+            from scipy.stats import linregress
+
+            slope, intercept, r_value, _, _ = linregress(bin_centers, aucs)
+            trend_x = np.linspace(min(bin_centers), max(bin_centers), 100)
+            trend_y = slope * trend_x + intercept
+            plt.plot(trend_x, trend_y, "r--", linewidth=2, alpha=0.8, label=f"Trend line (R² = {r_value**2:.3f})")
+            plt.legend()
+
+        auc_trend_path = save_path.replace(".png", "_auc_vs_mass.png")
+        plt.tight_layout()
+        plt.savefig(auc_trend_path, dpi=300, bbox_inches="tight")
+        print(f"AUC vs. Mass plot saved to {auc_trend_path}")
+
+    return save_path
 
 
 def plot_score_distributions(predictions, labels, masses, save_path="output/score_distributions.png"):
@@ -255,7 +405,8 @@ def main():
 
     # Plot score distributions by mass
     print("Plotting score distributions by mass...")
-    # dist_path = plot_score_distributions_by_mass(predictions, labels, masses)
+    plot_score_distributions_by_mass(predictions, labels, masses)
+    plot_roc_by_mass_point(predictions, labels, masses)
 
     # Add this code to generate the regular score distribution
     print("Plotting overall score distributions...")
