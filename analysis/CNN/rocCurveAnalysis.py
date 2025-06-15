@@ -367,9 +367,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = get_dataloader(
-        test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False
-    )
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1, drop_last=False)
 
     # Get original HDF5 file path
     raw_h5_path = get_raw_h5_path(TEST_PATH)
