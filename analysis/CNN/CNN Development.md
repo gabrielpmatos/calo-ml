@@ -796,3 +796,12 @@ plt.tight_layout()
 plt.show()
 
 ```
+
+## Sparse Convolutions with new features
+That previous insane spacial distribution thing made me think the model was suffering from generalizing against spacial invariance, something common with CNNs.
+To test that, I made `cell_x,cell_y` the binned 2D features, and the baryonic centers extra features like energy.
+Below are comparisons against SSAL and Sp_SS3L
+![[../../../../../../Supplemental Files/images/CNN Development 2025-06-15 18.03.11.excalidraw]]
+
+The mass ROC's
+![[../../../../../../Supplemental Files/images/CNN Development 2025-06-15 18.04.19.excalidraw]]

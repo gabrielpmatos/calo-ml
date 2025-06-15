@@ -4,17 +4,18 @@ import matplotlib.pyplot as plt
 import h5py
 import os
 import matplotlib.cm as cm
+from torch.utils.data import DataLoader
 
-# from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-# from CNNs.singleStreams import CalorimeterCNN
-from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset, get_dataloader
-from spCNN.SS3L import CalorimeterCNN
+from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
+from CNNs.singleStreams import CalorimeterCNN
+# from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset, get_dataloader
+# from spCNN.SS3L import CalorimeterCNN
 
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
-TEST_PATH = MAIN_PATH + "/spConv/preprocessed/test_data_metadata_spconv.json"
+TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 
-MODEL_PATH = "./output/SpConv_SS3L/final_model.pth"
+MODEL_PATH = "./output/SSAL/final_model.pth"
 
 
 def load_model(model_path, device):
@@ -221,7 +222,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, device=device, shuffle=False)
+    test_loader = DataLoader(test_dataset, batch_size=32, num_workers=0, device=device, shuffle=False)
 
     # Get original HDF5 file path
     raw_h5_path = get_raw_h5_path(TEST_PATH)
