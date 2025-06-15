@@ -696,8 +696,9 @@ Steps to train are
 1. New preprocessing of the tensors
 2. Run training! early stopping off, epochs 20
 I'm gonna run this training on the SSAL to hopefully get it in by group meeting.
+
 ```
-python preprocess.py --out-dir $ALP_DATA_PATH/sparseCalc/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --grid-size 64
+python preprocess.py --out-dir $ALP_DATA_PATH/spConv/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --grid-size 64
 ```
 
 Training command
@@ -705,6 +706,7 @@ Training command
 python trainingMain.py --early-stopping False --epochs 20 --model SSAL
 ```
 
+ Avg batch: 0.034
 
 ## Condor
 
@@ -721,8 +723,76 @@ GOAL: Submit at least one job by today
 3. Write out jobs
 4.
 
-
-
-lxplus908.cern.ch
+`systemctl --user start tmux.service`
 
 [Lauren May 30th](../../../Lauren%20May%2030th.md)
+lxplus912.cern.ch
+
+912
+
+```
+python trainingMain.py --early-stopping False --epochs 10 --model SSAL --continue-training --lr .0001
+```
+
+```
+python spconv_preprocessing.py --input metadata.json --output-dir spconv_cache/
+```
+
+
+### Investigating this insane thing
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250602173535.png)
+Like hello? Why is performance like this??
+i'm gonna try this
+>Make a visualizer to be able to pull events based on mass and location with the position graph to see a random event in that region.
+
+That way I can at least see how the shape behavior is changing
+I want 2 side by side 2D histograms, based on how I generated these two graphs
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250602173852.png)
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250602173930.png)
+Graph on left is frequency histogram with y binning based on the obvious symmetry. Y is the y value, x axis is the mass range, the z axis is the frequency of that bin at that mass.
+On the right it's from that y binning sliced AUC plot, Y axis is y, x is mass, z is the AuC
+
+
+```
+# %% Create side-by-side 2D histograms (UPDATED)
+import matplotlib as mpl
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 5))
+
+# Left plot: Frequency histogram
+im1 = ax1.imshow(frequency_grid, origin='lower', cmap='viridis',
+                 extent=[mass_edges[0], mass_edges[-1], y_edges[0], y_edges[-1]],
+                 aspect='auto', norm=mpl.colors.LogNorm())
+
+ax1.set_xlabel('ALP Mass (GeV)', fontsize=12)
+ax1.set_ylabel('Y Position (Layer 2)', fontsize=12)
+ax1.set_title('Event Frequency by Y Position vs Mass', fontsize=14)
+ax1.grid(True, alpha=0.3)
+cbar1 = plt.colorbar(im1, ax=ax1)
+cbar1.set_label('Number of Events', fontsize=12)
+
+# Middle plot: Average CNN Score
+im2 = ax2.imshow(cnn_score_grid, origin='lower', cmap='plasma', vmin=0, vmax=1,
+                 extent=[mass_edges[0], mass_edges[-1], y_edges[0], y_edges[-1]],
+                 aspect='auto')
+
+ax2.set_xlabel('ALP Mass (GeV)', fontsize=12)
+ax2.set_ylabel('Y Position (Layer 2)', fontsize=12)
+ax2.set_title('Average CNN Score by Y Position vs Mass', fontsize=14)
+ax2.grid(True, alpha=0.3)
+cbar2 = plt.colorbar(im2, ax=ax2)
+cbar2.set_label('Average CNN Score', fontsize=12)
+
+
+
+ax3.set_xlabel('ALP Mass (GeV)', fontsize=12)
+ax3.set_ylabel('Y Position (Layer 2)', fontsize=12)
+ax3.set_title('Class Purity (Fraction of ALPs) by Y Position vs Mass', fontsize=14)
+ax3.grid(True, alpha=0.3)
+cbar3 = plt.colorbar(im3, ax=ax3)
+cbar3.set_label('Fraction ALPs (Label 1)', fontsize=12)
+
+plt.tight_layout()
+plt.show()
+
+```
