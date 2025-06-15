@@ -53,10 +53,15 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     with torch.no_grad():
         for i, (data, labels) in enumerate(test_loader):
             # Get batch indices
-            batch_size = data.shape[0]
+            if hasattr(data, "batch_size"):
+                batch_size = data.batch_size
+            else:
+                batch_size = data.shape[0]
+                data = data.to(device)
+            # bandaid aahhhh fix
+
             batch_indices = list(range(i * batch_size, min((i + 1) * batch_size, len(test_loader.dataset))))
 
-            data = data.to(device)
             outputs = model(data)
 
             # Convert to numpy and handle different shapes safely
