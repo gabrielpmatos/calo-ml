@@ -3,7 +3,6 @@ import torch
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
-from torch.utils.data import DataLoader
 import os
 from collections import Counter
 
@@ -16,14 +15,13 @@ from rocCurveAnalysis import get_predictions_with_mass
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
 from spCNN.SS3L import CalorimeterCNN
 # Import dataset
-from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
 # Set paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 PLOT_DIR = "./output/score_mass_heatmaps"
 SPCONV_PATH = MAIN_PATH + "/spConv"
-TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"  
+TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions
@@ -33,11 +31,11 @@ MODEL_CONFIGS = {
     #     "model_class": MultiStreamCNN,
     #     "name": "Multi-Stream All Layers",
     # },
-#    "MS3L": {
-#        "path": "./output/MS3L/final_model.pth",
-#        "model_class": MultiStreamThreeLayers,
-#        "name": "Multi-Stream 3 Layers",
-#    },
+    #    "MS3L": {
+    #        "path": "./output/MS3L/final_model.pth",
+    #        "model_class": MultiStreamThreeLayers,
+    #        "name": "Multi-Stream 3 Layers",
+    #    },
     # "SSAL": {
     #     "path": "./output/SSAL/continued_model.pth",
     #     "model_class": SingleStreamCNN,
@@ -54,7 +52,7 @@ MODEL_CONFIGS = {
 def load_model(config, device):
     """Load model with specified architecture and weights"""
     grid_size = 64
-    model = config["model_class"](input_shape=(6, grid_size, grid_size))
+    model = config["model_class"](input_shape=(3, grid_size, grid_size))
     model.load_state_dict(torch.load(config["path"], map_location=device))
     model.to(device)
     model.eval()
@@ -332,7 +330,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1,device=device )
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1, device=device)
 
     # Path to raw HDF5 file for mass information
     raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
