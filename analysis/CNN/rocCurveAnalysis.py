@@ -404,8 +404,8 @@ def main():
         print(f"    Class 1 (signal): {class_counts[1]} samples ({class_counts[1]/len(labels)*100:.1f}%)")
 
     # Plot score distributions by mass
-    print("Plotting score distributions by mass...")
-    plot_score_distributions_by_mass(predictions, labels, masses)
+    print("Plotting roc distributions by mass...")
+    # plot_score_distributions_by_mass(predictions, labels, masses)
     plot_roc_by_mass_point(predictions, labels, masses)
 
     # Add this code to generate the regular score distribution
