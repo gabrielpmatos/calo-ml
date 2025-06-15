@@ -375,7 +375,7 @@ def main():
     
     if args.model == "SpConv_SS3L":
         # Use SpConv dataset and loader
-        SPCONV_PATH = MAIN_PATH + "/spConv"  # or wherever you put SpConv data
+        SPCONV_PATH = MAIN_PATH + "/spConv"  
         TRAIN_PATH = SPCONV_PATH + "/preprocessed/train_data_metadata_spconv.json"
         TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
         VAL_PATH = SPCONV_PATH + "/preprocessed/val_data_metadata_spconv.json"

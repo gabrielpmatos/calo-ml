@@ -8,12 +8,13 @@ import os
 from collections import Counter
 
 # Import model architectures exactly as specified
-from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
-from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
-from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
-from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
+# from CNNs.multiS3Layers import CalorimeterCNN as MultiStreamThreeLayers
+# from CNNs.multiStreamCNN import CalorimeterCNN as MultiStreamCNN
+# from CNNs.singleStreams import SingleStreamCNN_FirstThreeLayers
+# from CNNs.singleStreams import CalorimeterCNN as SingleStreamCNN
 from rocCurveAnalysis import get_predictions_with_mass
-
+from spCNN.spConvDataset import SpConvDataset, get_dataloader
+from spCNN.SS3L import CalorimeterCNN
 # Import dataset
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 
@@ -21,6 +22,8 @@ from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 PLOT_DIR = "./output/score_mass_heatmaps"
+SPCONV_PATH = MAIN_PATH + "/spConv"
+TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"  
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 # Model definitions
@@ -35,16 +38,16 @@ MODEL_CONFIGS = {
 #        "model_class": MultiStreamThreeLayers,
 #        "name": "Multi-Stream 3 Layers",
 #    },
-    "SSAL": {
-        "path": "./output/SSAL/continued_model.pth",
-        "model_class": SingleStreamCNN,
-        "name": "Single-Stream All Layers",
-    },
-    # "SS3L": {
-    #     "path": "/code/azamer/calo-ml/analysis/CNNoldDataModels/SS3L/best_model.pth",
-    #     "model_class": SingleStreamCNN_FirstThreeLayers,
-    #     "name": "Single-Stream 3 Layers",
+    # "SSAL": {
+    #     "path": "./output/SSAL/continued_model.pth",
+    #     "model_class": SingleStreamCNN,
+    #     "name": "Single-Stream All Layers",
     # },
+    "spSS3L": {
+        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/final_model.pth",
+        "model_class": CalorimeterCNN,
+        "name": "Single-Stream 3 Layers",
+    },
 }
 
 
@@ -328,8 +331,8 @@ def main():
 
     # Load test dataset
     print("Loading test dataset...")
-    test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
+    test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1,device=device )
 
     # Path to raw HDF5 file for mass information
     raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"

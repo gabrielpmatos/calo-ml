@@ -92,8 +92,14 @@ def evaluate_model(model, test_loader, device="cuda"):
 
     with torch.no_grad():
         for data, targets in test_loader:
-            data = data.to(device)
-            targets = targets.to(device).float().view(-1, 1)
+            if hasattr(data, 'features'):  
+                # SpConv tensor
+                targets = targets.float().view(-1, 1)
+                # SpConv tensor already on device from collate function
+            else: 
+                 # Regular tensor
+                data = data.to(device)
+                targets = targets.to(device).float().view(-1, 1)
 
             outputs = model(data)
             test_loss += criterion(outputs, targets).item()

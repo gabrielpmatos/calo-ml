@@ -46,7 +46,10 @@ class SpConvDataset(Dataset):
             print(f"Average points per event: {info.get('avg_points_per_event', 'unknown'):.1f}")
             print(f"Sparsity: {info.get('sparsity_percent', 'unknown'):.3f}%")
         print(f"Using memory-efficient loading with max {self.max_chunks} chunks in memory")
-
+        if "features_per_voxel" in self.metadata:
+            print(f"Features per voxel: {self.metadata['features_per_voxel']}")
+        if "feature_names" in self.metadata:
+            print(f"Feature names: {self.metadata['feature_names']}")
         # Build accurate event-to-chunk mapping by loading chunk metadata
         print("Building event-to-chunk mapping...")
         self.event_to_chunk = {}
@@ -165,36 +168,38 @@ class SpConvDataset(Dataset):
         return features, indices, spatial_shape, label
 
 
-def spconv_collate_fn(batch, device='cpu'):
+def spconv_2d_collate(batch, device='cpu'):
     """
-    Custom collate function for SpConv tensors
-    Combines multiple samples into a single sparse tensor
+    Custom collate function for 2D SpConv tensors with channels
     
     Args:
         batch: List of (features, indices, spatial_shape, label) tuples
-        device: Device to place tensors on
+               where features are [N, 3] (3 channels)
+               and indices are [N, 2] (x, y coordinates)
         
     Returns:
-        spconv_tensor: spconv.SparseConvTensor combining all samples
+        spconv_tensor: spconv.SparseConvTensor with multi-channel features
         labels: torch.Tensor of labels
     """
     all_features = []
     all_indices = []
     all_labels = []
     spatial_shape = None
+    n_channels = None
     
     for batch_idx, (features, indices, shape, label) in enumerate(batch):
         if spatial_shape is None:
             spatial_shape = shape
-        elif spatial_shape != shape:
-            raise ValueError(f"Inconsistent spatial shapes in batch: {spatial_shape} vs {shape}")
+        if n_channels is None and features.shape[0] > 0:
+            n_channels = features.shape[1]  # Should be 3
         
-        # Add batch index to indices: [N, 3] -> [N, 4] with [batch, layer, height, width]
-        if indices.shape[0] > 0:  # Only if there are points
+        # Add batch index to indices: [N, 2] -> [N, 3] with [batch, x, y]
+        indices = indices.to(torch.int32)
+        if indices.shape[0] > 0:
             batch_indices = torch.full((indices.shape[0], 1), batch_idx, dtype=torch.int32)
             indices_with_batch = torch.cat([batch_indices, indices], dim=1)
         else:
-            indices_with_batch = torch.zeros((0, 4), dtype=torch.int32)
+            indices_with_batch = torch.zeros((0, 3), dtype=torch.int32)
         
         all_features.append(features)
         all_indices.append(indices_with_batch)
@@ -205,28 +210,25 @@ def spconv_collate_fn(batch, device='cpu'):
         combined_features = torch.cat(all_features, dim=0)
         combined_indices = torch.cat(all_indices, dim=0)
     else:
-        # Handle case where all samples are empty
-        combined_features = torch.zeros((0, 1), dtype=torch.float32)
-        combined_indices = torch.zeros((0, 4), dtype=torch.int32)
+        combined_features = torch.zeros((0, n_channels or 3), dtype=torch.float32)
+        combined_indices = torch.zeros((0, 3), dtype=torch.int32)
     
     combined_labels = torch.stack(all_labels)
     
-    # Move to device BEFORE creating SpConv tensor
+    # Move to device
     combined_features = combined_features.to(device)
     combined_indices = combined_indices.to(device)
     combined_labels = combined_labels.to(device)
     
-    # Create SpConv tensor on the correct device
+    # Create 2D SpConv tensor with channels
     spconv_tensor = spconv.SparseConvTensor(
-        features=combined_features,
-        indices=combined_indices,
-        spatial_shape=spatial_shape,
+        features=combined_features,  # [N, 3] - 3 channels
+        indices=combined_indices,    # [N, 3] - [batch, x, y]
+        spatial_shape=spatial_shape, # (64, 64)
         batch_size=len(batch)
     )
     
     return spconv_tensor, combined_labels
-
-
 def make_spconv_collate_fn(device):
     """
     Factory function to create device-specific collate function
@@ -238,7 +240,7 @@ def make_spconv_collate_fn(device):
         Collate function that places tensors on specified device
     """
     def collate_fn(batch):
-        return spconv_collate_fn(batch, device)
+        return spconv_2d_collate(batch, device)
     return collate_fn
 
 
@@ -274,7 +276,7 @@ if __name__ == "__main__":
     print("Testing SpConv dataset...")
     
     # You'll need to update this path to your SpConv metadata
-    TEST_PATH = "/eos/user/a/azamer/data/ALP_HDF5/spConv/preprocessed/test_data_metadata_spconv.json"
+    TEST_PATH = "/eos/user/a/azamer/data/ALP_HDF5/spConv/preprocessed/test_data_spconv_metadata_spconv.json"
     
     if os.path.exists(TEST_PATH):
         try:
@@ -292,7 +294,8 @@ if __name__ == "__main__":
             for i in range(min(3, len(dataset))):
                 features, indices, spatial_shape, label = dataset[i]
                 print(f"\nSample {i}:")
-                print(f"  Features shape: {features.shape}")
+                print(f"  Features shape: {features.shape}") 
+                print(f"  Feature count per voxel: {features.shape[1] if features.shape[0] > 0 else 'N/A'}")
                 print(f"  Indices shape: {indices.shape}")
                 print(f"  Spatial shape: {spatial_shape}")
                 print(f"  Label: {label}")

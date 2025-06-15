@@ -6,20 +6,21 @@ from torch.utils.data import DataLoader
 from sklearn.metrics import roc_curve, auc
 import os
 import matplotlib.cm as cm
-from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
+# from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from CNNs.singleStreams import CalorimeterCNN
-
+from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset,get_dataloader
+from spCNN.SS3L import CalorimeterCNN
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 
-MODEL_PATH = "./output/SSAL/continued_model.pth"
+MODEL_PATH = "./output/SpConv_SS3L/final_model.pth"
 
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64  
-    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))  #
+    model = CalorimeterCNN(input_shape=(3, grid_size, grid_size))  #
     model.to(device)
 
     # Load the saved weights
@@ -364,7 +365,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1, pin_memory=(device == "cuda"), drop_last=False)
 
     # Get original HDF5 file path
     raw_h5_path = get_raw_h5_path(TEST_PATH)

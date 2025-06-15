@@ -1,17 +1,18 @@
-# spconv_ss3l_model.py
-# SpConv Single Stream 3-Layer CNN for ALP vs Photon Classification
+# spconv_ss3l_2d_model.py
+# SpConv Single Stream 3-Layer CNN using 2D convolutions with layers as channels
 
 import torch
 import spconv.pytorch as spconv
 from torch import nn
-
+import numpy as np
+from spconv.pytorch import SparseConv2d, SparseMaxPool2d, SparseSequential, ToDense
 
 class CalorimeterCNN(nn.Module):
     """
     SpConv version of Single Stream 3-Layer CNN architecture
     
-    Uses sparse 3D convolutions on calorimeter data (3 layers × 64×64 grid)
-    Maintains sparsity until the final dense conversion for maximum efficiency
+    Uses sparse 2D convolutions on calorimeter data (64×64 grid)
+    with 3 layers treated as input channels
     
     Args:
         input_shape: (layers, height, width) - default (3, 64, 64)
@@ -20,42 +21,50 @@ class CalorimeterCNN(nn.Module):
     def __init__(self, input_shape=(3, 64, 64)):
         super().__init__()
         
-        self.input_shape = input_shape
+        self.n_layers = input_shape[0]  # 3 calorimeter layers as channels
+        self.spatial_shape = input_shape[1:]  # (64, 64)
         
-        # Sparse Conv Block 1: Reduce from 3 layers to 2, spatial 64→32
+        # Sparse Conv Block 1: Process 3 input channels
         self.sparse_conv1 = spconv.SparseSequential(
-            spconv.SparseConv3d(1, 32, kernel_size=(2, 5, 5), padding=(0, 2, 2)),
+            spconv.SparseConv2d(self.n_layers, 32, kernel_size=5, padding=2, bias=False),
             nn.BatchNorm1d(32),
             nn.ReLU(),
-            spconv.SparseMaxPool3d(kernel_size=(1, 2, 2), stride=(1, 2, 2)),
-            nn.Dropout(0.1),
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 64→32
         )
         
-        # Sparse Conv Block 2: Keep 2 layers, spatial 32→16  
+        # Sparse Conv Block 2
         self.sparse_conv2 = spconv.SparseSequential(
-            spconv.SparseConv3d(32, 64, kernel_size=(1, 3, 3), padding=(0, 1, 1)),
+            spconv.SparseConv2d(32, 64, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(64),
             nn.ReLU(),
-            spconv.SparseMaxPool3d(kernel_size=(1, 2, 2), stride=(1, 2, 2)),
-            nn.Dropout(0.2),
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 32→16
         )
         
-        # Sparse Conv Block 3: Final processing, spatial 16→8, convert to dense
+        # Sparse Conv Block 3: Convert to dense after this
         self.sparse_conv3 = spconv.SparseSequential(
-            spconv.SparseConv3d(64, 128, kernel_size=(1, 3, 3), padding=(0, 1, 1)),
+            spconv.SparseConv2d(64, 128, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(128),
             nn.ReLU(),
-            spconv.SparseMaxPool3d(kernel_size=(1, 2, 2), stride=(1, 2, 2)),
-            nn.Dropout(0.2),
-            spconv.ToDense(),  # Convert to dense: [batch, 128, 2, 8, 8]
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 16→8
+            spconv.ToDense(),  # Convert to dense: [batch, 128, 8, 8]
         )
         
-        # Global average pooling to reduce to [batch, 128]
-        self.global_pool = nn.AdaptiveAvgPool3d((1, 1, 1))
+        # Calculate flattened size after convolutions
+        # After 3 pooling layers: 64→32→16→8
+        self.flat_features = 128 * 8 * 8  # 8192
         
-        # Final classification layers
+        # Dropout layers (applied after sparse→dense conversion)
+        self.dropout1 = nn.Dropout2d(0.1)
+        self.dropout2 = nn.Dropout2d(0.2)
+        self.dropout3 = nn.Dropout2d(0.2)
+        
+        # Final classification layers (matching original SS3L)
         self.fc = nn.Sequential(
-            nn.Linear(128, 64),
+            nn.Linear(self.flat_features, 256),
+            nn.BatchNorm1d(256),
+            nn.ReLU(),
+            nn.Dropout(0.3),
+            nn.Linear(256, 64),
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.Dropout(0.3),
@@ -63,30 +72,37 @@ class CalorimeterCNN(nn.Module):
             nn.Sigmoid(),
         )
         
-        print(f"SpConv SS3L model initialized for input shape: {input_shape}")
+        print(f"SpConv SS3L 2D model initialized")
+        print(f"  Input channels (layers): {self.n_layers}")
+        print(f"  Spatial shape: {self.spatial_shape}")
+        print(f"  Flattened features: {self.flat_features}")
     
     def forward(self, sparse_tensor):
         """
-        Forward pass through SpConv layers
+        Forward pass through SpConv 2D layers
         
         Args:
-            sparse_tensor: spconv.SparseConvTensor with features and indices
+            sparse_tensor: spconv.SparseConvTensor with multi-channel features
             
         Returns:
             torch.Tensor: [batch_size, 1] prediction scores
         """
-        # Process through sparse convolutions (stays sparse)
+        # Process through sparse convolutions
         x = self.sparse_conv1(sparse_tensor)
+        
+        # Apply dropout to intermediate dense representation if needed
+        # Note: SpConv doesn't have native dropout, so we skip it in sparse layers
+        
         x = self.sparse_conv2(x)
-        x = self.sparse_conv3(x)  # Now dense: [batch, 128, layers, height, width]
+        x = self.sparse_conv3(x)  # Now dense: [batch, 128, 8, 8]
         
-        # Global pooling: [batch, 128, layers, height, width] → [batch, 128, 1, 1, 1]
-        x = self.global_pool(x)
+        # Apply dropout to dense output
+        x = self.dropout3(x)
         
-        # Flatten: [batch, 128, 1, 1, 1] → [batch, 128]
+        # Flatten: [batch, 128, 8, 8] → [batch, 8192]
         x = x.view(x.size(0), -1)
         
-        # Final classification: [batch, 128] → [batch, 1]
+        # Final classification
         x = self.fc(x)
         
         return x
@@ -97,26 +113,10 @@ class CalorimeterCNN(nn.Module):
         trainable_params = sum(p.numel() for p in self.parameters() if p.requires_grad)
         
         return {
-            "model_name": "SpConv_SS3L",
-            "input_shape": self.input_shape,
+            "model_name": "SpConv_SS3L_2D",
+            "input_channels": self.n_layers,
+            "spatial_shape": self.spatial_shape,
             "total_parameters": total_params,
             "trainable_parameters": trainable_params,
-            "sparse_layers": 3,
-            "dense_layers": 2,
+            "architecture": "2D Sparse CNN with layers as channels",
         }
-
-
-if __name__ == "__main__":
-    # Test model creation
-    print("Testing SpConv SS3L model...")
-    
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    model = SpConvCalorimeterCNN_SS3L()
-    model = model.to(device)
-    
-    # Print model info
-    info = model.get_model_info()
-    for key, value in info.items():
-        print(f"  {key}: {value}")
-    
-    print("✅ SpConv SS3L model created successfully!")
