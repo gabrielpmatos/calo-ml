@@ -330,7 +330,7 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=1, device=device)
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, device=device, shuffle=False)
 
     # Path to raw HDF5 file for mass information
     raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
