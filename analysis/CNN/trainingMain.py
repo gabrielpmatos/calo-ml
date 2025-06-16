@@ -325,7 +325,7 @@ def train_model(
                 best_model = model.state_dict().copy()
                 torch.save(best_model, f"{output_dir}/best_model.pth")
                 patience_counter = 0
-            else:
+            elif early_stopping:
                 patience_counter += 1
                 if patience_counter >= patience:
                     print("Early stopping triggered")
@@ -410,9 +410,7 @@ def main():
     if not args.model_path:
         args.model_path = f"{output_dir}/final_model.pth"
 
-    # Create output directory
 
-    # Clear GPU memory first
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         gc.collect()
