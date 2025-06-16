@@ -6,6 +6,9 @@ import time
 import os
 import argparse
 import json
+import multiprocessing as mp
+from functools import partial
+import psutil
 
 
 def preprocess_dataset(
@@ -250,6 +253,236 @@ def preprocess_dataset(
         }
 
 
+def process_event_batch(batch_data, x_bins, y_bins, grid_size, n_layers, normalization):
+    """
+    Process a batch of events in parallel
+    Returns list of (features, indices, num_points, label, mass) tuples
+    """
+    results = []
+
+    consts_batch, labels_batch, masses_batch = batch_data
+
+    for i, (consts, label, mass) in enumerate(zip(consts_batch, labels_batch, masses_batch)):
+        # Extract data same as your original code
+        x = consts["cell_x_sub_barycenter"]
+        y = consts["cell_y_sub_barycenter"]
+        layer = consts["cell_l"]
+
+        # Get energy values based on normalization
+        if normalization == "cluster":
+            e = consts["cell_e_div_cluster_e"]
+        elif normalization == "max_cell":
+            e = consts["cell_e_div_max_e_cell_e"]
+        else:  # default to raw
+            e = consts["cell_e"]
+
+        # Create SpConv data (reuse your existing function)
+        features, indices, num_points = create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers)
+
+        results.append((features, indices, num_points, label, mass))
+
+    return results
+
+
+def preprocess_dataset_parallel(
+    input_h5_path,
+    output_pt_path,
+    normalization="cluster",
+    grid_size=64,
+    batch_size=500,  # Larger batches for parallel processing
+    max_events=None,
+    chunk_size=10000,
+    verbose=True,
+    n_layers=3,
+    n_workers=None,  # Number of parallel workers
+):
+    """
+    Parallel version of your preprocessing function
+    """
+    start_time = time.time()
+
+    # Determine number of workers
+    if n_workers is None:
+        n_workers = min(psutil.cpu_count(logical=False), 8)  # Physical cores, max 8
+
+    if verbose:
+        print(f"Preprocessing {input_h5_path} to {output_pt_path}")
+        print(f"Using {n_workers} parallel workers")
+        print(f"Using SpConv 2D format with {n_layers} layers as channels")
+
+    # Create output directory
+    output_dir = os.path.dirname(output_pt_path)
+    os.makedirs(output_dir, exist_ok=True)
+    base_name = os.path.splitext(os.path.basename(output_pt_path))[0]
+
+    with h5py.File(input_h5_path, "r") as h5_file:
+        n_events = len(h5_file["jets"])
+
+        if max_events is not None:
+            n_events = min(n_events, max_events)
+
+        if verbose:
+            print(f"Processing {n_events} events")
+
+        # Get labels and masses
+        labels = h5_file["jets"]["truth_label"][:n_events]
+        masses = h5_file["jets"]["particle_m"][:n_events]
+
+        if verbose:
+            print(f"Mass range: {masses.min():.4f} to {masses.max():.4f} GeV")
+
+        # Calculate coordinate ranges (single-threaded, relatively fast)
+        if verbose:
+            print("Calculating coordinate ranges...")
+        x_min, x_max, y_min, y_max = calculate_coordinate_ranges(h5_file, n_events, batch_size, normalization, verbose)
+
+        # Create bins
+        x_bins = np.linspace(x_min, x_max, grid_size + 1)
+        y_bins = np.linspace(y_min, y_max, grid_size + 1)
+
+        # Prepare data for parallel processing
+        if verbose:
+            print("Preparing data for parallel processing...")
+
+        # Read all data into memory (faster than parallel HDF5 access)
+        all_consts = h5_file["consts"][:n_events]
+
+        # Split into batches for parallel processing
+        n_batches = (n_events + batch_size - 1) // batch_size
+        batch_data_list = []
+
+        for batch_idx in range(n_batches):
+            start_idx = batch_idx * batch_size
+            end_idx = min(start_idx + batch_size, n_events)
+
+            batch_data = (all_consts[start_idx:end_idx], labels[start_idx:end_idx], masses[start_idx:end_idx])
+            batch_data_list.append(batch_data)
+
+        # Create partial function with fixed parameters
+        process_func = partial(
+            process_event_batch,
+            x_bins=x_bins,
+            y_bins=y_bins,
+            grid_size=grid_size,
+            n_layers=n_layers,
+            normalization=normalization,
+        )
+
+        # Process batches in parallel
+        if verbose:
+            print(f"Processing {n_batches} batches with {n_workers} workers...")
+
+        process_start_time = time.time()
+
+        # Use multiprocessing Pool
+        with mp.Pool(n_workers) as pool:
+            # Process batches in parallel with progress tracking
+            results = []
+            for i, batch_result in enumerate(pool.imap(process_func, batch_data_list)):
+                results.extend(batch_result)
+
+                if verbose and (i + 1) % max(1, n_batches // 20) == 0:
+                    elapsed = time.time() - process_start_time
+                    progress = (i + 1) / n_batches
+                    eta = elapsed / progress - elapsed if progress > 0 else 0
+                    print(
+                        f"  Processed {i+1}/{n_batches} batches ({progress*100:.1f}%) | "
+                        f"Elapsed: {elapsed/60:.1f}min | ETA: {eta/60:.1f}min"
+                    )
+
+        process_time = time.time() - process_start_time
+
+        # Save results to chunks (single-threaded, I/O bound)
+        if verbose:
+            print("Saving processed data to chunks...")
+
+        n_chunks = (len(results) + chunk_size - 1) // chunk_size
+
+        for chunk_idx in range(n_chunks):
+            start_idx = chunk_idx * chunk_size
+            end_idx = min(start_idx + chunk_size, len(results))
+            chunk_results = results[start_idx:end_idx]
+
+            # Separate the results
+            chunk_features = [r[0] for r in chunk_results]
+            chunk_indices = [r[1] for r in chunk_results]
+            chunk_point_counts = [r[2] for r in chunk_results]
+            chunk_labels = [r[3] for r in chunk_results]
+            chunk_masses = [r[4] for r in chunk_results]
+
+            # Calculate statistics
+            total_points = sum(chunk_point_counts)
+            empty_events = sum(1 for pc in chunk_point_counts if pc == 0)
+
+            # Save chunk
+            chunk_file = f"{output_dir}/{base_name}_chunk{chunk_idx}_spconv.pt"
+            torch.save(
+                {
+                    "features": chunk_features,
+                    "indices": chunk_indices,
+                    "labels": torch.tensor(chunk_labels, dtype=torch.float32),
+                    "masses": torch.tensor(chunk_masses, dtype=torch.float32),
+                    "point_counts": chunk_point_counts,
+                    "spatial_shape": (grid_size, grid_size),
+                    "n_channels": n_layers,
+                    "n_events": len(chunk_results),
+                    "total_points": total_points,
+                    "empty_events": empty_events,
+                    "chunk_idx": chunk_idx,
+                    "x_min": x_min,
+                    "x_max": x_max,
+                    "y_min": y_min,
+                    "y_max": y_max,
+                    "normalization": normalization,
+                    "grid_size": grid_size,
+                    "format": "spconv_2d",
+                },
+                chunk_file,
+            )
+
+            if verbose:
+                print(f"  Saved chunk {chunk_idx+1}/{n_chunks}")
+
+        # Save metadata
+        metadata_file = f"{output_dir}/{base_name}_metadata_spconv.json"
+        metadata = {
+            "n_events": n_events,
+            "n_chunks": n_chunks,
+            "chunk_size": chunk_size,
+            "x_min": float(x_min),
+            "x_max": float(x_max),
+            "y_min": float(y_min),
+            "y_max": float(y_max),
+            "normalization": normalization,
+            "grid_size": grid_size,
+            "spatial_shape": [grid_size, grid_size],
+            "n_channels": n_layers,
+            "format": "spconv_2d",
+            "chunk_files": [f"{base_name}_chunk{i}_spconv.pt" for i in range(n_chunks)],
+        }
+
+        with open(metadata_file, "w") as f:
+            json.dump(metadata, f, indent=2)
+
+        total_time = time.time() - start_time
+
+        if verbose:
+            print("\nPreprocessing complete!")
+            print(f"  Total time: {total_time/60:.1f} minutes")
+            print(f"  Processing time: {process_time/60:.1f} minutes")
+            print(f"  Speedup: {len(batch_data_list) * 0.3 / process_time:.1f}x (estimated)")
+            print(f"  Events/second: {n_events/process_time:.1f}")
+            print(f"  Processed {n_events} events into {n_chunks} chunks")
+
+        return {
+            "n_events": n_events,
+            "n_chunks": n_chunks,
+            "process_time": process_time,
+            "total_time": total_time,
+            "metadata_file": metadata_file,
+        }
+
+
 def calculate_coordinate_ranges(h5file, n_events, batch_size, normalization, verbose=True):
     """Calculate global x, y coordinate ranges from the dataset"""
     consts = h5file["consts"]
@@ -461,15 +694,16 @@ def main():
     if args.test_only:
         # Only preprocess test data for speed testing
         test_out_path = os.path.join(args.out_dir, "test_data")
-        preprocess_dataset(
+        preprocess_dataset_parallel(
             args.test_path,
             test_out_path,
             normalization=args.normalization,
             grid_size=args.grid_size,
-            batch_size=args.batch_size,
+            batch_size=500,
             chunk_size=args.chunk_size,
             max_events=args.max_events,
             n_layers=args.n_layers,
+            n_workers=10,
         )
     else:
         # Process all datasets in order of expected size (largest first)
