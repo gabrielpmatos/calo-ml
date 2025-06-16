@@ -714,7 +714,7 @@ def main():
         train_out_path = os.path.join(args.out_dir, "train_data")
         print("\n=== STEP 1/3: Processing training data (largest) ===")
         try:
-            preprocess_dataset(
+            preprocess_dataset_parallel(
                 args.train_path,
                 train_out_path,
                 normalization=args.normalization,
@@ -723,6 +723,7 @@ def main():
                 chunk_size=args.chunk_size,
                 max_events=args.max_events,
                 n_layers=args.n_layers,
+                n_workers=10,
             )
         except Exception as e:
             print(f"Error processing training data: {e}")
@@ -732,7 +733,7 @@ def main():
         val_out_path = os.path.join(args.out_dir, "val_data")
         print("\n=== STEP 2/3: Processing validation data ===")
         try:
-            preprocess_dataset(
+            preprocess_dataset_parallel(
                 args.val_path,
                 val_out_path,
                 normalization=args.normalization,
@@ -741,6 +742,7 @@ def main():
                 chunk_size=args.chunk_size,
                 max_events=args.max_events,
                 n_layers=args.n_layers,
+                n_workers=10,
             )
         except Exception as e:
             print(f"Error processing validation data: {e}")
@@ -750,7 +752,7 @@ def main():
         test_out_path = os.path.join(args.out_dir, "test_data")
         print("\n=== STEP 3/3: Processing test data (smallest) ===")
         try:
-            preprocess_dataset(
+            preprocess_dataset_parallel(
                 args.test_path,
                 test_out_path,
                 normalization=args.normalization,
@@ -759,6 +761,7 @@ def main():
                 chunk_size=args.chunk_size,
                 max_events=args.max_events,
                 n_layers=args.n_layers,
+                n_workers=10,
             )
         except Exception as e:
             print(f"Error processing test data: {e}")
