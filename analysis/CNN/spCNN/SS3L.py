@@ -28,7 +28,7 @@ class CalorimeterCNN(nn.Module):
             spconv.SparseConv2d(self.n_layers, 32, kernel_size=5, padding=2, bias=False),
             nn.BatchNorm1d(32),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 64→32
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 32->16
         )
 
         # Sparse Conv Block 2
@@ -36,7 +36,7 @@ class CalorimeterCNN(nn.Module):
             spconv.SparseConv2d(32, 64, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(64),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 32→16
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 16->8
         )
 
         # Sparse Conv Block 3: Convert to dense after this
@@ -44,12 +44,12 @@ class CalorimeterCNN(nn.Module):
             spconv.SparseConv2d(64, 128, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(128),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 16→8
+            SparseMaxPool2d(kernel_size=2, stride=2),  # 8->4
             spconv.ToDense(),  # Convert to dense: [batch, 128, 8, 8]
         )
 
         # Calculate flattened size after convolutions
-        self.flat_features = 128 * 8 * 8
+        self.flat_features = 128 * 4 * 4
 
         # Dropout layers (applied after sparse→dense conversion)
         self.dropout1 = nn.Dropout2d(0.1)

@@ -418,7 +418,7 @@ def main():
         default="/data/azamer/ALP_HDF5/preprocessed",
         help="Output directory for preprocessed files",
     )
-    parser.add_argument("--grid-size", dest="grid_size", type=int, default=64, help="Grid size for calorimeter data")
+    parser.add_argument("--grid-size", dest="grid_size", type=int, default=32, help="Grid size for calorimeter data")
     parser.add_argument(
         "--norm",
         dest="normalization",

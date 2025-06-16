@@ -196,9 +196,9 @@ def train_model(
                         f"Est. remaining: {remaining/60:.1f} min"
                     )
 
-                # Free up memory
                 del data, targets, outputs
-                if torch.cuda.is_available():
+                if torch.cuda.is_available() and batch_idx % 100 == 0:
+                    # might be a time sink to wipe each time
                     torch.cuda.empty_cache()
 
             # Validation phase
@@ -240,10 +240,10 @@ def train_model(
                         class_loss = criterion(classification_outputs, targets)
 
                         # Mass regression loss (only for ALPs)
+                        mass_criterion = nn.MSELoss()
                         if is_multitask and masses is not None:
                             alp_mask = (targets == 1).squeeze()
                             if alp_mask.sum() > 0:
-                                mass_criterion = nn.MSELoss()
                                 mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
                                 alpha, beta = 1.0, 0.1
                                 val_loss += (alpha * class_loss + beta * mass_loss).item()
@@ -421,7 +421,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
-    grid_size = 64
+    grid_size = 32
     # Updated to increase the availible spacial resolution
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")
