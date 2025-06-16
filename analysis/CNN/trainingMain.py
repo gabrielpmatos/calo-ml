@@ -421,7 +421,7 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
-    grid_size = 32
+    grid_size = 64
     # Updated to increase the availible spacial resolution
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")

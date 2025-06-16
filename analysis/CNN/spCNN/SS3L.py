@@ -49,7 +49,7 @@ class CalorimeterCNN(nn.Module):
         )
 
         # Calculate flattened size after convolutions
-        self.flat_features = 128 * 4 * 4
+        self.flat_features = 256 * 4 * 4
 
         # Dropout layers (applied after sparse→dense conversion)
         self.dropout1 = nn.Dropout2d(0.1)
