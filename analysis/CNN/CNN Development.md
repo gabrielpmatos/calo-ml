@@ -703,7 +703,7 @@ python preprocess.py --out-dir $ALP_DATA_PATH/spConv/preprocessed --chunk-size 1
 
 Training command
 ```
-python trainingMain.py --early-stopping False --epochs 20 --model SSAL
+python trainingMain.py --early-stopping False --epochs 20 --model SpConv_SS3L
 ```
 
  Avg batch: 0.034

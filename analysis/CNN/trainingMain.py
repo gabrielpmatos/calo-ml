@@ -101,8 +101,6 @@ def train_model(
     # and still have the best model saved
     try:
         for epoch in range(n_epochs):
-            epoch_start = time.time()
-
             # Training phase
             model.train()
             train_loss = 0
@@ -113,75 +111,70 @@ def train_model(
             compute_time = 0
             batch_end = 0
 
-            for batch_idx, (data, targets) in enumerate(train_loader):
+            # Forward/backward pass timing
+            for batch_idx, batch_data in enumerate(train_loader):
                 data_load_end = time.time()
                 if batch_idx > 0:  # Skip first batch timing
                     data_load_time += data_load_end - batch_end
 
                 # Forward/backward pass timing
-                for batch_idx, batch_data in enumerate(train_loader):
-                    data_load_end = time.time()
-                    if batch_idx > 0:  # Skip first batch timing
-                        data_load_time += data_load_end - batch_end
+                compute_start = time.time()
 
-                    # Forward/backward pass timing
-                    compute_start = time.time()
+                # Handle both single-task and multi-task data
+                if len(batch_data) == 3:  # Multi-task: (data, targets, masses)
+                    data, targets, masses = batch_data
+                    is_multitask = True
+                else:  # Single-task: (data, targets)
+                    data, targets = batch_data
+                    masses = None
+                    is_multitask = False
 
-                    # Handle both single-task and multi-task data
-                    if len(batch_data) == 3:  # Multi-task: (data, targets, masses)
-                        data, targets, masses = batch_data
-                        is_multitask = True
-                    else:  # Single-task: (data, targets)
-                        data, targets = batch_data
-                        masses = None
-                        is_multitask = False
+                if hasattr(data, "features"):
+                    # SpConv tensor
+                    targets = targets.float().view(-1, 1)
+                    if is_multitask:
+                        masses = masses.float().view(-1, 1)
+                else:
+                    data = data.to(device)
+                    targets = targets.to(device).float().view(-1, 1)
+                    if is_multitask:
+                        masses = masses.to(device).float().view(-1, 1)
 
-                    if hasattr(data, "features"):
-                        # SpConv tensor
-                        targets = targets.float().view(-1, 1)
-                        if is_multitask:
-                            masses = masses.float().view(-1, 1)
-                    else:
-                        data = data.to(device)
-                        targets = targets.to(device).float().view(-1, 1)
-                        if is_multitask:
-                            masses = masses.to(device).float().view(-1, 1)
+                optimizer.zero_grad()
+                model_outputs = model(data)
 
-                    optimizer.zero_grad()
-                    model_outputs = model(data)
+                # Handle single-task vs multi-task outputs
+                if isinstance(model_outputs, tuple):  # Multi-task model
+                    classification_outputs, mass_outputs = model_outputs
 
-                    # Handle single-task vs multi-task outputs
-                    if isinstance(model_outputs, tuple):  # Multi-task model
-                        classification_outputs, mass_outputs = model_outputs
+                    # Classification loss
+                    class_loss = criterion(classification_outputs, targets)
 
-                        # Classification loss
-                        class_loss = criterion(classification_outputs, targets)
-
-                        # Mass regression loss (only for ALPs, where targets == 1)
-                        if is_multitask and masses is not None:
-                            alp_mask = (targets == 1).squeeze()
-                            if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
-                                mass_criterion = nn.MSELoss()
-                                mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
-                                # Weighted combination
-                                alpha, beta = 1.0, 0.1  # You can tune these
-                                loss = alpha * class_loss + beta * mass_loss
-                            else:
-                                loss = class_loss  # No ALPs in batch, only classification loss
+                    # Mass regression loss (only for ALPs, where targets == 1)
+                    if is_multitask and masses is not None:
+                        alp_mask = (targets == 1).squeeze()
+                        if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
+                            mass_criterion = nn.MSELoss()
+                            mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
+                            # Weighted combination
+                            alpha, beta = 1.0, 0.1  # You can tune these
+                            loss = alpha * class_loss + beta * mass_loss
                         else:
-                            loss = class_loss
+                            loss = class_loss  # No ALPs in batch, only classification loss
+                    else:
+                        loss = class_loss
 
-                        outputs = classification_outputs  # Use classification for accuracy calc
-                    else:  # Single-task model
-                        outputs = model_outputs
-                        loss = criterion(outputs, targets)
+                    outputs = classification_outputs  # Use classification for accuracy calc
+                else:  # Single-task model
+                    outputs = model_outputs
+                    loss = criterion(outputs, targets)
 
-                    loss.backward()
-                    optimizer.step()
+                loss.backward()
+                optimizer.step()
 
-                    train_loss += loss.item()
-                    train_correct += ((outputs > 0.5).float() == targets).sum().item()
-                    train_total += targets.size(0)
+                train_loss += loss.item()
+                train_correct += ((outputs > 0.5).float() == targets).sum().item()
+                train_total += targets.size(0)
 
                 # Track batch time
                 batch_end = time.time()
