@@ -10,7 +10,7 @@ import os.path
 import pandas as pd
 import argparse
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
-from directLoader import DirectHDF5Dataset
+
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
@@ -47,15 +47,25 @@ def create_model(model_name, input_shape):
         return SingleStreamCNN_FirstThreeLayers(input_shape=input_shape)
     elif model_name == "SpConv_SS3L":
         from spCNN.SS3L import CalorimeterCNN
+
         return CalorimeterCNN(input_shape=input_shape)
     else:
         raise ValueError(f"Unknown model: {model_name}")
 
 
-
-def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
-                 starting_epoch=0, learning_rate=0.001,early_stopping=True):
-    """"
+def train_model(
+    model,
+    train_loader,
+    val_loader,
+    n_epochs=20,
+    device="cuda",
+    starting_epoch=0,
+    learning_rate=0.001,
+    early_stopping=True,
+    alpha=1.0,
+    beta=0.1,
+):
+    """ "
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
     """
@@ -65,6 +75,17 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
 
     # model = model.to(device)
     criterion = nn.BCELoss()
+
+    test_input = next(iter(train_loader))
+    test_data = test_input[0] if len(test_input) > 2 else test_input[0]
+    with torch.no_grad():
+        test_output = model(test_data[:1] if hasattr(test_data, "__getitem__") else test_data)
+        is_multitask_model = isinstance(test_output, tuple)
+
+    if is_multitask_model:
+        print(f"Multi-task model detected. Loss weights: α={alpha} (classification), β={beta} (mass regression)")
+    else:
+        print("Single-task model detected.")
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-5)
     scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
 
@@ -98,25 +119,69 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
                     data_load_time += data_load_end - batch_end
 
                 # Forward/backward pass timing
-                compute_start = time.time()
+                for batch_idx, batch_data in enumerate(train_loader):
+                    data_load_end = time.time()
+                    if batch_idx > 0:  # Skip first batch timing
+                        data_load_time += data_load_end - batch_end
 
-                if hasattr(data, 'features'):  
-                    # SpConv tensor
-                    targets = targets.float().view(-1, 1)  
-                    # targets already on device
-                else: 
-                    data = data.to(device)
-                    targets = targets.to(device).float().view(-1, 1)
+                    # Forward/backward pass timing
+                    compute_start = time.time()
 
-                optimizer.zero_grad()
-                outputs = model(data)
-                loss = criterion(outputs, targets)
-                loss.backward()
-                optimizer.step()
+                    # Handle both single-task and multi-task data
+                    if len(batch_data) == 3:  # Multi-task: (data, targets, masses)
+                        data, targets, masses = batch_data
+                        is_multitask = True
+                    else:  # Single-task: (data, targets)
+                        data, targets = batch_data
+                        masses = None
+                        is_multitask = False
 
-                train_loss += loss.item()
-                train_correct += ((outputs > 0.5).float() == targets).sum().item()
-                train_total += targets.size(0)
+                    if hasattr(data, "features"):
+                        # SpConv tensor
+                        targets = targets.float().view(-1, 1)
+                        if is_multitask:
+                            masses = masses.float().view(-1, 1)
+                    else:
+                        data = data.to(device)
+                        targets = targets.to(device).float().view(-1, 1)
+                        if is_multitask:
+                            masses = masses.to(device).float().view(-1, 1)
+
+                    optimizer.zero_grad()
+                    model_outputs = model(data)
+
+                    # Handle single-task vs multi-task outputs
+                    if isinstance(model_outputs, tuple):  # Multi-task model
+                        classification_outputs, mass_outputs = model_outputs
+
+                        # Classification loss
+                        class_loss = criterion(classification_outputs, targets)
+
+                        # Mass regression loss (only for ALPs, where targets == 1)
+                        if is_multitask and masses is not None:
+                            alp_mask = (targets == 1).squeeze()
+                            if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
+                                mass_criterion = nn.MSELoss()
+                                mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
+                                # Weighted combination
+                                alpha, beta = 1.0, 0.1  # You can tune these
+                                loss = alpha * class_loss + beta * mass_loss
+                            else:
+                                loss = class_loss  # No ALPs in batch, only classification loss
+                        else:
+                            loss = class_loss
+
+                        outputs = classification_outputs  # Use classification for accuracy calc
+                    else:  # Single-task model
+                        outputs = model_outputs
+                        loss = criterion(outputs, targets)
+
+                    loss.backward()
+                    optimizer.step()
+
+                    train_loss += loss.item()
+                    train_correct += ((outputs > 0.5).float() == targets).sum().item()
+                    train_total += targets.size(0)
 
                 # Track batch time
                 batch_end = time.time()
@@ -152,15 +217,53 @@ def train_model(model, train_loader, val_loader, n_epochs=20, device="cuda",
             all_targets = []
 
             with torch.no_grad():
-                for data, targets in val_loader:
-                    if hasattr(data, 'features'):  # SpConv tensor
+                for batch_data in val_loader:
+                    # Handle both single-task and multi-task data
+                    if len(batch_data) == 3:  # Multi-task
+                        data, targets, masses = batch_data
+                        is_multitask = True
+                    else:  # Single-task
+                        data, targets = batch_data
+                        masses = None
+                        is_multitask = False
+
+                    if hasattr(data, "features"):  # SpConv tensor
                         targets = targets.float().view(-1, 1)
-                    else:  # Regular tensor  
+                        if is_multitask:
+                            masses = masses.float().view(-1, 1)
+                    else:  # Regular tensor
                         data = data.to(device)
                         targets = targets.to(device).float().view(-1, 1)
+                        if is_multitask:
+                            masses = masses.to(device).float().view(-1, 1)
 
-                    outputs = model(data)
-                    val_loss += criterion(outputs, targets).item()
+                    model_outputs = model(data)
+
+                    # Handle single-task vs multi-task outputs
+                    if isinstance(model_outputs, tuple):  # Multi-task model
+                        classification_outputs, mass_outputs = model_outputs
+
+                        # Classification loss
+                        class_loss = criterion(classification_outputs, targets)
+
+                        # Mass regression loss (only for ALPs)
+                        if is_multitask and masses is not None:
+                            alp_mask = (targets == 1).squeeze()
+                            if alp_mask.sum() > 0:
+                                mass_criterion = nn.MSELoss()
+                                mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
+                                alpha, beta = 1.0, 0.1
+                                val_loss += (alpha * class_loss + beta * mass_loss).item()
+                            else:
+                                val_loss += class_loss.item()
+                        else:
+                            val_loss += class_loss.item()
+
+                        outputs = classification_outputs
+                    else:  # Single-task model
+                        outputs = model_outputs
+                        val_loss += criterion(outputs, targets).item()
+
                     val_correct += ((outputs > 0.5).float() == targets).sum().item()
                     val_total += targets.size(0)
 
@@ -291,7 +394,7 @@ def main():
         "--model",
         type=str,
         default="MS3L",
-        choices=["MSAL", "MS3L", "SSAL", "SS3L","SpConv_SS3L"],
+        choices=["MSAL", "MS3L", "SSAL", "SS3L", "SpConv_SS3L"],
         help="Model architecture to use (default: MS3L)",
     )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
@@ -332,7 +435,7 @@ def main():
     if args.model == "SpConv_SS3L":
         model = create_model(args.model, input_shape=(3, grid_size, grid_size))  # Only 3 layers
     else:
-        model = create_model(args.model, input_shape=(6, grid_size, grid_size)) 
+        model = create_model(args.model, input_shape=(6, grid_size, grid_size))
 
     # Load previous model if continuing training
     starting_epoch = 0
@@ -362,49 +465,24 @@ def main():
     print(model)
 
     # Only create the training dataset first
-    print("Loading training dataset...") 
-    HDF_PATH = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_"
-    hdf5Paths = {
-        "train": HDF_PATH + "TRAIN.h5",
-        "test": HDF_PATH + "TEST.h5",
-        "val": HDF_PATH + "VAL.h5",
-    }
+    print("Loading training dataset...")
+
     MEM_CHUNK = 50
 
-    normalization = "cluster"
-    
     if args.model == "SpConv_SS3L":
         # Use SpConv dataset and loader
-        SPCONV_PATH = MAIN_PATH + "/spConv"  
+        SPCONV_PATH = MAIN_PATH + "/spConv"
         TRAIN_PATH = SPCONV_PATH + "/preprocessed/train_data_metadata_spconv.json"
         TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
         VAL_PATH = SPCONV_PATH + "/preprocessed/val_data_metadata_spconv.json"
         train_dataset = SpConvDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
-        train_loader = get_dataloader(
-            train_dataset, 
-            batch_size=batch_size, 
-            device=device, 
-            shuffle=False, 
-            num_workers=0
-        )
-        
+        train_loader = get_dataloader(train_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
+
         val_dataset = SpConvDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
-        val_loader = get_dataloader(
-            val_dataset, 
-            batch_size=batch_size, 
-            device=device, 
-            shuffle=False, 
-            num_workers=0
-        )
-        
+        val_loader = get_dataloader(val_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
+
         test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
-        test_loader = get_dataloader(
-            test_dataset, 
-            batch_size=batch_size, 
-            device=device, 
-            shuffle=False, 
-            num_workers=0
-        )
+        test_loader = get_dataloader(test_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
     else:
         # Use original dataset and loader
         train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
@@ -424,7 +502,7 @@ def main():
         val_loader = DataLoader(
             val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
         )
-            # Only load test dataset after training
+        # Only load test dataset after training
         print("Loading test dataset...")
         test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
         # test_dataset = DirectHDF5Dataset(hdf5Paths["test"],grid_size,normalization)
@@ -445,7 +523,6 @@ def main():
         early_stopping=args.early_stopping,
     )
 
-    
     # Plot final training curves
     plot_training_curves(history, save_path=f"{output_dir}/final_training_curves.png")
 

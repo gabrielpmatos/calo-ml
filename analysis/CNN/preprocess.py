@@ -64,15 +64,19 @@ def preprocess_dataset(
             print(f"Data will be saved in {n_chunks} chunks of up to {chunk_size} events each")
 
         # Get truth labels
+        # Get truth labels and masses
         labels = h5_file["jets"]["truth_label"][:n_events]
+        masses = h5_file["jets"]["particle_m"][:n_events]
+
+        if verbose:
+            print(f"Loaded {n_events} events with labels and masses")
+            print(f"Mass range: {masses.min():.4f} to {masses.max():.4f} GeV")
 
         # Calculate coordinate ranges
         if verbose:
             print("Calculating coordinate ranges...")
 
-        x_min, x_max, y_min, y_max = calculate_coordinate_ranges(
-            h5_file, n_events, batch_size, normalization, verbose
-        )
+        x_min, x_max, y_min, y_max = calculate_coordinate_ranges(h5_file, n_events, batch_size, normalization, verbose)
 
         # Create bins once
         x_bins = np.linspace(x_min, x_max, grid_size + 1)
@@ -85,6 +89,7 @@ def preprocess_dataset(
         current_chunk_features = []
         current_chunk_indices = []
         current_chunk_labels = []
+        current_chunk_masses = []
         current_chunk_point_counts = []
         chunk_idx = 0
 
@@ -115,10 +120,11 @@ def preprocess_dataset(
                     features, indices, num_points = create_spconv_2d_data(
                         x, y, e, layer, x_bins, y_bins, grid_size, n_layers
                     )
-                    
+
                     current_chunk_features.append(features)
                     current_chunk_indices.append(indices)
                     current_chunk_point_counts.append(num_points)
+                    current_chunk_masses.append(masses[batch_start + i])
 
                 # Add labels for this batch
                 current_chunk_labels.extend(labels[batch_start:batch_end])
@@ -132,7 +138,7 @@ def preprocess_dataset(
                     # Calculate chunk statistics
                     total_points = sum(current_chunk_point_counts)
                     empty_events = sum(1 for pc in current_chunk_point_counts if pc == 0)
-                    
+
                     # Convert labels to tensor
                     labels_tensor = torch.tensor(current_chunk_labels, dtype=torch.float32)
 
@@ -140,9 +146,10 @@ def preprocess_dataset(
                     torch.save(
                         {
                             "features": current_chunk_features,  # List of [N_i, n_layers] tensors
-                            "indices": current_chunk_indices,    # List of [N_i, 2] tensors
+                            "indices": current_chunk_indices,  # List of [N_i, 2] tensors
                             "labels": labels_tensor,
                             "point_counts": current_chunk_point_counts,
+                            "masses": torch.tensor(current_chunk_masses, dtype=torch.float32),
                             "spatial_shape": (grid_size, grid_size),
                             "n_channels": n_layers,
                             "n_events": len(current_chunk_features),
@@ -165,6 +172,7 @@ def preprocess_dataset(
                     current_chunk_indices = []
                     current_chunk_labels = []
                     current_chunk_point_counts = []
+                    current_chunk_masses = []
                     chunk_idx += 1
 
                 # Calculate timing and ETA
@@ -321,7 +329,7 @@ def calculate_coordinate_ranges(h5file, n_events, batch_size, normalization, ver
 def create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers=3):
     """
     Create SpConv 2D format data with layers as channels
-    
+
     Returns:
         features: [N, n_layers] tensor where N is number of unique spatial locations
         indices: [N, 2] tensor with [x, y] coordinates
@@ -343,44 +351,44 @@ def create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers=3)
     # Digitize coordinates
     x_idx = np.clip(np.digitize(x_valid, x_bins) - 1, 0, grid_size - 1)
     y_idx = np.clip(np.digitize(y_valid, y_bins) - 1, 0, grid_size - 1)
-    
+
     # Only use first n_layers (3 for SS3L)
     l_idx = np.clip(l_valid - 1, 0, n_layers - 1)
-    
+
     # Create a dictionary to accumulate energy values at each spatial location
     spatial_dict = {}
-    
+
     for i in range(len(e_valid)):
         # Skip if layer is beyond n_layers
         if l_valid[i] > n_layers:
             continue
-            
+
         spatial_key = (x_idx[i], y_idx[i])
-        
+
         if spatial_key not in spatial_dict:
             # Initialize with zeros for all layers
             spatial_dict[spatial_key] = np.zeros(n_layers, dtype=np.float32)
-        
+
         # Add energy to the appropriate layer channel
         spatial_dict[spatial_key][l_idx[i]] += e_valid[i]
-    
+
     # Convert dictionary to tensors
     num_points = len(spatial_dict)
-    
+
     if num_points == 0:
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
-    
+
     # Create feature and index tensors
     features = torch.zeros((num_points, n_layers), dtype=torch.float32)
     indices = torch.zeros((num_points, 2), dtype=torch.int32)
-    
+
     for i, ((x_pos, y_pos), layer_energies) in enumerate(spatial_dict.items()):
         indices[i, 0] = x_pos
         indices[i, 1] = y_pos
         features[i, :] = torch.from_numpy(layer_energies)
-    
+
     return features, indices, num_points
 
 

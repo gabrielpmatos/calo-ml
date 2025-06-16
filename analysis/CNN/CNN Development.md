@@ -800,8 +800,42 @@ plt.show()
 ## Sparse Convolutions with new features
 That previous insane spacial distribution thing made me think the model was suffering from generalizing against spacial invariance, something common with CNNs.
 To test that, I made `cell_x,cell_y` the binned 2D features, and the baryonic centers extra features like energy.
+
+Lauren message below:
+>
+Hi Lauren! Sorry for the radio silence the past week, I was sick over the weekend and then I got too caught up with work. Major updates over the past week and a half were that I did a detour to speed up model training time since iterating was getting too difficult, so I implemented the sparse convolution system I talked about a few months back and halved the training time on the new data (~20ish hours to ~9). I only figured out how to convert the SSAL and SS3L models and their preprocessing systems. Preprocessing with this system is a bit different in execution, but should be the same theme as before. It's just that with the sparse tensors, I save a binned coordinate (using the same binning style as before, and inheriting it's problems) along with the energy. I only save the non-zero bins and convolve them.
+>
+> Theoretically the sparse convolution model should perform identically to the original convolutions. The change was more for me to be able to work faster. The perk is that it _seems_ like I should scale better to computing new features. To test, I trained the new Sp_SS*L models on the same features as their non-sparse architectures and got identical performance with about 9 hours of training.
+>
+> Also as a sidenote, before I trained the same way as the original data, I tried using 3D convolutions over using layers, and performance suffered to .68 AuC. That made sense though since each layer has different properties
+>
+> After all of that, I finally did what I mentioned I would do and made new tensors incorporating the global positioning data. The x and y were used as the actual cell information in the tensors, and then the barycenter values (not binned) were added as features similar to energy
+>
+> AuC was about .72, but I actually need to recalculate it since my old evaluation functions dont work on the new architecture
+>
+> In that vein, do you have a suggestion on how to best like, manage switching architectures at this scale? I've been putting off refactoring to make switching between training types for different archs better since it would be confusing and time consuming
+>
+> There were a few more things I know I did do, but I never wrote them down and was too fever'd to properly remember so if I send more updates and they seem out of timeline, it's cause I remembered sorry
+>
+>
+>
+> **TLDR, 2x speedup on SS*L models, tested new features to improve varying spacial performance, need to do some refactoring to send in updated results!**
+>
+
 Below are comparisons against SSAL and Sp_SS3L
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-06-15 18.03.11.excalidraw]]
 
 The mass ROC's
 ![[../../../../../../Supplemental Files/images/CNN Development 2025-06-15 18.04.19.excalidraw]]
+
+
+Okay, what if I keep doing everything I've done here, revert to 32x32 binning, and force the model to *also* classify mass. Then it has to learn mass based features right?
+
+https://medium.com/gumgum-tech/multi-task-learning-what-is-it-how-does-it-work-and-why-does-it-work-294769c457bb
+>That is, rather than have a single _decision function_, or way of interpreting the hidden layers output, you have two, each trained on a specific task. This would encourage the hidden layers to find patterns that are more generally useful for both tasks. In other words, we would be training a model that focuses on generally positive or negative language, rather than language focused on restaurants or movies or uninteresting idiosyncrasies of either dataset. This would create a more robust model, one better at avoiding the common pitfalls of over-fitting and that better generalizes to new data.
+MAYBE?
+
+
+```
+ python preprocess.py --out-dir $ALP_DATA_PATH/multiTask/preprocess --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5"
+```
