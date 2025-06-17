@@ -63,7 +63,7 @@ def train_model(
     learning_rate=0.001,
     early_stopping=True,
     alpha=1.0,
-    beta=0.1,
+    beta=0.3,
 ):
     """ "
     Train the CNN model with memory optimizations
@@ -157,7 +157,6 @@ def train_model(
                             mass_criterion = nn.MSELoss()
                             mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
                             # Weighted combination
-                            alpha, beta = 1.0, 0.1  # You can tune these
                             loss = alpha * class_loss + beta * mass_loss
                         else:
                             loss = class_loss  # No ALPs in batch, only classification loss
@@ -245,7 +244,6 @@ def train_model(
                             alp_mask = (targets == 1).squeeze()
                             if alp_mask.sum() > 0:
                                 mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
-                                alpha, beta = 1.0, 0.1
                                 val_loss += (alpha * class_loss + beta * mass_loss).item()
                             else:
                                 val_loss += class_loss.item()
@@ -433,7 +431,16 @@ def main():
     if args.continue_training:
         if os.path.exists(args.model_path):
             print(f"Loading model from {args.model_path} to continue training...")
-            model.load_state_dict(torch.load(args.model_path, map_location=device))
+
+            checkpoint = torch.load(args.model_path, map_location=device)
+            if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
+                # If it's a full checkpoint with state dict
+                model.load_state_dict(checkpoint["model_state_dict"])
+                starting_epoch = checkpoint.get("epoch", 0)
+                print(f"Resuming from epoch {starting_epoch}")
+            else:
+                model.load_state_dict(checkpoint)
+                print("loaded from state dict")
             print("Model loaded successfully!")
         else:
             print(f"Warning: Model file {args.model_path} not found. Starting with a new model.")
@@ -511,7 +518,7 @@ def main():
         device=device,
         starting_epoch=starting_epoch,
         learning_rate=args.learning_rate,
-        early_stopping=args.early_stopping,
+        early_stopping=args.early_stopping
     )
 
     # Plot final training curves
