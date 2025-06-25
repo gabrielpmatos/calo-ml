@@ -1,0 +1,2 @@
+salt test --config /nevis/katya01/data/users/mbressan/calo-ml/ml/gnn/logs/photon_jets_gnn_alp_gamma_50_300_GeV_hadd_20250603-T200647/config_local.yaml --data.test_file /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_TEST.h5 --force
+salt test --config /nevis/katya01/data/users/mbressan/calo-ml/ml/gnn/logs/photon_jets_gnn_calo_ml_LATEST_20250603-T145246/config_local.yaml --data.test_file /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_TEST.h5 --force

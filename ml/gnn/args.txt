@@ -1,1 +1,1 @@
-photon_jets_gnn_lin.yaml photon_jets_gnn_log.yaml 
+photon_jets_gnn_calo_ml_LATEST.yaml photon_jets_gnn_alp_gamma_50_300_GeV_hadd.yaml 

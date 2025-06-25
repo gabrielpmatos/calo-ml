@@ -22,8 +22,11 @@ def write_configs():
     # Define the configurations, devices is optional and will default to 1
     configs = []
 
-    configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False, 'sample_name': sample_name})
-    configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True, 'sample_name': sample_name})
+    configs.append({'name': 'calo_ml_LATEST','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
+    configs.append({'name': 'alp_gamma_50_300_GeV_hadd','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "alp_gamma_50_300_GeV_hadd"})
+    
+    #configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False, 'sample_name': sample_name})
+    #configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True, 'sample_name': sample_name})
 
     configs_dir = "configs"
     env = jinja2.Environment(loader=jinja2.FileSystemLoader("."))
@@ -81,14 +84,24 @@ def plot_score(alps, gammas, config):
     model_name = get_model_name(config)
 
     for i, mass in enumerate(masses):
-        if mass not in alps[mass_varn]:
-            continue
-        ax.hist(alps[f"{model_name}_palp"][alps[mass_varn] == mass], bins=bins, histtype="step", color=colors[i], density=True, label=f"$m_a = {mass}$ GeV")
+        if continuous_masses:
+            if i == len(masses)-1:
+                continue
+            lo_mask = alps[mass_varn] >= masses[i]
+            hi_mask = alps[mass_varn] <= masses[i+1]
+            by_mass = alps[lo_mask*hi_mask]
+            ax.hist(by_mass[f"{model_name}_palp"], bins=bins, histtype="step", color=colors[i], density=True, label=f"$m_a = {masses[i]}-{masses[i+1]}$ GeV")
+        else:
+            by_mass = alps[alps[mass_varn] == mass]
+            if mass not in alps[mass_varn]:
+                continue
+            ax.hist(by_mass[f"{model_name}_palp"], bins=bins, histtype="step", color=colors[i], density=True, label=f"$m_a = {mass}$ GeV")
 
     ax.hist(gammas[f"{model_name}_palp"], bins=bins, histtype="step", label="$\gamma$", color="r", density=True)
 
     ax.set(yscale="log", xlabel="GNN Score", ylabel="Normalized Entries")
     ax.grid()
+    plt.title(f"Classifier Score ({model_name})")
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
     plt.savefig(f"{plot_dir}/{model_name}/score.pdf", bbox_inches = "tight")
     plt.close()
@@ -134,6 +147,7 @@ def plot_roc_by_mass(alps, gammas, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
+    plt.title(f"ROC Curve ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.pdf")
     plt.close()
 
@@ -162,7 +176,7 @@ def plot_sic(alps, gammas, config):
     ax.grid()
     ax.legend(loc="best")
 
-    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$")
+    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$"+f" ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/sic.pdf", bbox_inches="tight")
     plt.close()
 
@@ -206,7 +220,7 @@ def plot_sic_by_mass(alps, gammas, config):
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
 
-    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$ by mass")
+    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$ by mass"+f" ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/sic_by_mass.pdf", bbox_inches="tight")
     plt.close()
 
@@ -304,7 +318,7 @@ def plot_significance(alps, gammas, config, debug=False):
     ax.set(xlabel="Classifier Score Cut", ylabel="Significance Z")
     ax.grid()
     ax.legend(loc="best")
-    plt.title("Significance vs. Classifier Score Cut")
+    plt.title("Significance vs. Classifier Score Cut "+f"({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/significance.pdf", bbox_inches="tight")
     plt.close()
 
@@ -378,7 +392,7 @@ def plot_significance_by_mass(alps, gammas, config):
     ax.set_yscale("log")
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    plt.title("Significance vs. Classifier Score Cut by Mass")
+    plt.title("Significance vs. Classifier Score Cut by Mass "+f"({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/significance_by_mass.pdf", bbox_inches="tight")
     ax.set_xlim(left=0.75)
 
@@ -413,6 +427,7 @@ def plot_roc(jets, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
+    plt.title(f"ROC Curve ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/roc.pdf")
     plt.close()
 
@@ -425,7 +440,7 @@ def plot_loss_acc(config):
     val_accuracy = []
 
     model_name = get_model_name(config)
-    # Change the file name if needed
+    os.makedirs(f"{plot_dir}/{model_name}", exist_ok=True)
     filename = f"{config}/performance_metric.json"
 
     # Read and parse the file
@@ -444,7 +459,7 @@ def plot_loss_acc(config):
     plt.plot(epochs, val_loss, label="Validation Loss")
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
-    plt.title("Train and Validation Loss vs. Epoch")
+    plt.title("Train and Validation Loss vs. Epoch" + f" ({model_name})")
     plt.legend()
     plt.grid(True)
     plt.savefig(f"{plot_dir}/{model_name}/loss.pdf")
@@ -456,7 +471,7 @@ def plot_loss_acc(config):
     plt.plot(epochs, val_accuracy, label="Validation Accuracy")
     plt.xlabel("Epoch")
     plt.ylabel("Accuracy")
-    plt.title("Train and Validation Accuracy vs. Epoch")
+    plt.title("Train and Validation Accuracy vs. Epoch" + f" ({model_name})")
     plt.legend()
     plt.grid(True)
     plt.savefig(f"{plot_dir}/{model_name}/acc.pdf")
@@ -499,12 +514,12 @@ def fit_gaussian(x_data, y_data, p0_initial=None):
 
     return params, covariance
 
-def plot_mass_variation(alps, gammas, config):
+def plot_mass_variation(alps, gammas, config, palp_cut=0.8):
     model_name = get_model_name(config)
     fig, ax = plt.subplots()
     bins = np.linspace(-1, 1, 50)
 
-    selected_alps = alps[(alps["particle_m"] > 0.01) & (alps["particle_m"] < 0.5) & (alps[f"{model_name}_palp"] > 0.8)]
+    selected_alps = alps[(alps["particle_m"] > 0.01) & (alps["particle_m"] < 2.5) & (alps[f"{model_name}_palp"] > palp_cut)]
     entries, bins, _ = ax.hist((selected_alps[f"{model_name}_particle_m"]-selected_alps["particle_m"]) / (selected_alps["particle_m"]), bins=bins, histtype="step", color="b", density=True, label="ALP")
     #ax.hist(gammas[f"{model_name}_particle_m"], bins=bins, histtype="step", label="$\gamma$", color="g", density=True)
 
@@ -514,11 +529,12 @@ def plot_mass_variation(alps, gammas, config):
     _, mean, stddev = params
     gaus = gaussian(x, *params)
 
-    ax.plot(x, gaus, ls="--", color="r", label=f"Gaussian Fit\n$\\mu = {mean:.2f}$ \n$\\sigma = {stddev:.2f}$")
+    ax.plot(x, gaus, ls="--", color="r", label=f"Gaussian Fit\n$\\mu = {mean:.3f}$\n$\\sigma = {stddev:.3f}$")
 
     ax.set(yscale="linear", xlabel="$m_{a, Reco} - m_{a, Truth}$", ylabel="Normalized Entries")
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    plt.title(f"Mass Variation, palp>{palp_cut} ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_variation.pdf", bbox_inches = "tight")
 
 def truncated_gaussian(x, amplitude, mean, stddev, lower_bound=-1, upper_bound=1):
@@ -595,7 +611,7 @@ def fit_truncated_gaussian(x_data, y_data, bounds=(-1, 1), p0_initial=None):
     
     return params, covariance
 
-def plot_mass_variation_truncated(alps, gammas, config, truncation_bounds=(-1, 1)):
+def plot_mass_variation_truncated(alps, gammas, config, palp_cut=0.8, truncation_bounds=(-1, 1)):
     """
     Modified plotting function with truncated Gaussian fit
     """
@@ -605,8 +621,8 @@ def plot_mass_variation_truncated(alps, gammas, config, truncation_bounds=(-1, 1
 
     selected_alps = alps[
         (alps["particle_m"] > 0.01) & 
-        (alps["particle_m"] < 0.5) & 
-        (alps[f"{model_name}_palp"] > 0.8)
+        (alps["particle_m"] < 2.5) & 
+        (alps[f"{model_name}_palp"] > palp_cut)
     ]
     
     mass_diff = (selected_alps[f"{model_name}_particle_m"] - selected_alps["particle_m"]) / selected_alps["particle_m"]
@@ -641,7 +657,7 @@ def plot_mass_variation_truncated(alps, gammas, config, truncation_bounds=(-1, 1
         ls="--", 
         color="r", 
         linewidth=2,
-        label=f"Truncated Gaussian Fit\n$\\mu = {mean:.3f} \\pm {mean_err:.3f}$\n$\\sigma = {stddev:.3f} \\pm {stddev_err:.3f}$"
+        label=f"Gaussian Fit\n$\\mu = {mean:.3f}$\n$\\sigma = {stddev:.3f}$"
     )
 
     ax.set(
@@ -651,6 +667,7 @@ def plot_mass_variation_truncated(alps, gammas, config, truncation_bounds=(-1, 1
     )
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    plt.title(f"Mass Variation, palp>{palp_cut} ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_variation_truncated.pdf", bbox_inches="tight")
     
     return params, covariance
@@ -669,9 +686,10 @@ def fit_quadrature(x_data, y_data):
 
     return params, covariance
 
-def plot_mean_resolution(alps, config):
+def plot_mean_resolution(alps, config, palp_cut=0.8):
     model_name = get_model_name(config)
-    mass_slices = np.arange(0.05, 2.51, 0.1)
+    #mass_slices = np.arange(0.01, 2.51, 0.1)
+    mass_slices = np.array(masses)
     bins = np.linspace(-1, 1, 50)
     m_mean = np.zeros(mass_slices.shape[0] - 1)
     m_res = np.zeros(mass_slices.shape[0] - 1)
@@ -682,7 +700,7 @@ def plot_mean_resolution(alps, config):
     for i, _ in enumerate(mass_slices[:-1]):
         low_m, high_m = mass_slices[i], mass_slices[i+1]
         by_mass = alps[(alps["particle_m"] > low_m) & (alps["particle_m"] < high_m)]
-        by_mass = by_mass[by_mass[f"{model_name}_palp"] > 0.5]
+        by_mass = by_mass[by_mass[f"{model_name}_palp"] > palp_cut]
         entries, bins = np.histogram(by_mass[f"{model_name}_particle_m"] - by_mass["particle_m"], bins=bins)
 
         fig, ax = plt.subplots()
@@ -710,7 +728,7 @@ def plot_mean_resolution(alps, config):
         ax.legend()
         ax.set(xlabel="$\Delta(m_{a, Reco}, m_{a, Truth})$", ylabel="Entries")
 
-        plt.tight_layout()
+        plt.title(f"Mass Resolution Fit ({model_name}) {round(low_m,2)} - {round(high_m,2)} GeV")
         plt.savefig(f"{plot_dir}/{model_name}/mass_res_fit_{round(low_m,2)}_{round(high_m,2)}".replace(".", "p") + ".png")
         plt.close()
 
@@ -749,6 +767,7 @@ def plot_mean_resolution(alps, config):
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{mass} / m_{a}$ ", yscale="linear", xscale="linear")
     ax.legend()
     plt.tight_layout()
+    plt.title("Mass Resolution / $m_{a}$" +f", palp>{palp_cut} ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_resolution_mtruth.png")
     plt.close()
 
@@ -783,6 +802,7 @@ def plot_mean_resolution(alps, config):
     ax.grid()
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{m}$ [GeV]", ylim=(0, 0.2))
     plt.tight_layout()
+    plt.title("Mass Resolution" + f", palp>{palp_cut} ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_resolution.png")
     plt.close()
 
@@ -806,6 +826,7 @@ def plot_mean_resolution(alps, config):
     ax.grid()
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel=r"$\mu_{m}$", yscale="linear", ylim=(-0.2, 0.2))
     plt.tight_layout()
+    plt.title(f"Mean Mass, palp>{palp_cut} ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/mean.png")
 
     return params, covariance
@@ -830,8 +851,8 @@ def make_plots(configs, excluded=[""]):
             gammas = jets[jets["truth_label"] == 0]
             
             plot_mean_resolution(alps, config)
-            continue
             plot_mass_variation_truncated(alps, gammas, config)
+            plot_mass_variation(alps, gammas, config)
             plot_roc_by_mass(alps, gammas, config)
             plot_roc(jets, config)
             plot_score(alps, gammas, config)
@@ -854,7 +875,11 @@ if __name__ == "__main__":
 
     mass_varn = "particle_m"
     
-    configs += glob.glob("logs/photon_jets_gnn_new_20250428-T144305") 
+    #configs += glob.glob("logs/photon_jets_gnn_new_20250428-T144305") 
+    configs += ["logs/photon_jets_gnn_alp_gamma_50_300_GeV_hadd_20250603-T200647"]
+    configs += ["logs/photon_jets_gnn_calo_ml_LATEST_20250603-T145246"]
+    #configs += ["logs/photon_jets_gnn_log_20250529-T162021"]
+    #configs += ["logs/photon_jets_gnn_lin_20250529-T110514"]
     masses = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
     data_test_file = f"{project_directory}/samples/hdf5/{sample_name}_TEST.h5"

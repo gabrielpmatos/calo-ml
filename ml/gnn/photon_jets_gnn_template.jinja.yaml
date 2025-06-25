@@ -85,10 +85,12 @@ data:
       {% if input_vars|default("some") == "none" %}- max_e_cell_e
       - Cal_e
       {% elif input_vars == "some" %}- max_e_cell_e
+      - Cal_e
       - w_s3
       - f_side
       - f1
       {% elif input_vars == "all" %}- max_e_cell_e
+      - Cal_e
       - w_s3
       - f_side
       - f1
