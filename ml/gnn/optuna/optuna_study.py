@@ -37,7 +37,7 @@ def create_or_load_study(STUDY_DB, study_name):
         pruner=pruner
     )
     
-def render_config(params, study_postfix="", template_path="photon_jets_gnn_template.jinja.yaml"):
+def render_config(params, study_postfix="", template_path="/nevis/katya01/data/users/mbressan/calo-ml/ml/gnn/photon_jets_gnn_template.jinja.yaml"):
     output_path = f"config{study_postfix}.yaml"
     with open(template_path, "r") as f:
         template = jinja2.Template(f.read())
@@ -166,12 +166,12 @@ def staged_objective(trial, stage, mass_sel):
         # Stage 3: Fine-tuning task balance and features
         params = {
             **base_params,
-            "max_lr": trial.study.user_attrs.get("best_lr", 0.001767),
-            "num_heads": trial.study.user_attrs.get("best_heads", 10),
+            "max_lr": trial.study.user_attrs.get("best_lr", 0.0012515),
+            "num_heads": trial.study.user_attrs.get("best_heads", 6),
             "embed_factor": trial.study.user_attrs.get("best_embed", 4),
-            "num_encoder_layers": trial.study.user_attrs.get("best_layers", 4),
-            "out_dim": trial.study.user_attrs.get("best_out_dim", 32),
-            "dropout_rate": trial.study.user_attrs.get("best_dropout", 0.0580135),
+            "num_encoder_layers": trial.study.user_attrs.get("best_layers", 3),
+            "out_dim": trial.study.user_attrs.get("best_out_dim", 64),
+            "dropout_rate": trial.study.user_attrs.get("best_dropout", 0.0612792),
             # Focus on these parameters
             "batch_size": trial.suggest_categorical("batch_size", [64, 128, 256]),
             "input_vars": trial.suggest_categorical("input_vars", ["none", "some", "all"]),

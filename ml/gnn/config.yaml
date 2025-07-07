@@ -1,4 +1,4 @@
-name: photon_jets_gnn_optuna_s2_t6
+name: photon_jets_gnn_optuna_s2_t14
 
 model:
   lrs_config:
@@ -15,7 +15,7 @@ model:
         - input_name: consts
           dense_config:
             input_size: 9
-            output_size: &embed_dim 24
+            output_size: &embed_dim 10
             hidden_layers: [128, 64]
             activation: &activation SiLU
 
@@ -23,14 +23,14 @@ model:
         class_path: salt.models.TransformerEncoder
         init_args:
           embed_dim: *embed_dim
-          num_layers: 3
-          out_dim: &out_dim 64
+          num_layers: 2
+          out_dim: &out_dim 128
           mha_config:
-            num_heads: 6
+            num_heads: 10
             attention: { class_path: salt.models.ScaledDotProductAttention }
           dense_config:
             activation: *activation
-            dropout: 0.06127920509338952
+            dropout: 0.21846603723512553
 
       pool_net:
         class_path: salt.models.GlobalAttentionPooling
@@ -54,7 +54,7 @@ model:
                   output_size: 2
                   hidden_layers: [128, 32]
                   activation: *activation
-                  dropout: 0.06127920509338952
+                  dropout: 0.21846603723512553
 
             - class_path: salt.models.RegressionTask
               init_args:
@@ -69,7 +69,7 @@ model:
                   output_size: 1
                   hidden_layers: [32, 32, 32]
                   activation: *activation
-                  dropout: 0.06127920509338952
+                  dropout: 0.21846603723512553
 
 data:
   variables:
