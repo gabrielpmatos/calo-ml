@@ -474,16 +474,13 @@ Ran the model for 10 more epochs, and saw no significant performance improvement
 ## Ignoring last 3 Layers
 
 **Motivation**: In the analysis of the data, I saw the below trend
-![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/plots/layers/energy_heatmap_by_layer.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/hdf5Model/multiStream%20Output%20All%20Layers/analysis/plots/layers/energy_heatmap_by_layer.png)
+
 Layers 3,4,5 essentially have no energy in them. Lauren asked hwo removing them might impact performance given that they are ocmposed of such a weak signal. Located at `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/plots/layers/energy_heatmap_by_layer.png`. Also see `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/data/layer_correlations.csv` for direct correlation analysis.
 - More analysis was in `analysis/CNN/hdf5Model/multiStream Output All Layers/analysis/data/`
 
 
 To write the model which ignores the last few layers, to save like development time I'm just going to make those layers return zero so I don't need to re-preprocess or rewrite serious things and risk making too big of changes.
 
-Okay yeah layers 4,5,6 seem totally useless! We had early stopping triggered at epoch 15![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/score_distributions.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/MS3L/score_distributions.png)
-
-![/Users/amer_/Documents/Obsidian Vault/Personal/Lab/Andeen Lab/calo-ml/analysis/CNN/hdf5Model/output/mass_point_roc_curves.png](file:///Users/amer_/Documents/Obsidian%20Vault/Personal/Lab/Andeen%20Lab/calo-ml/analysis/CNN/MS3L/mass_point_roc_curves.png)
 
 To remove the influence of those layers I just replaced them with the zero tensor, I need to check if that's a valid way to do that. I did that because I already spent the time pre-calculating the tensors of the entire dataset. While I could have recalculated them and then fixed the new model to match the shapes, it was just faster to slightly modify my existing model without those layers at all. This makes sense, since those layers are *actually* mostly zero. Replacing their result with a zero tensor would essentially do nothing. That's just with the multistream version of the model though. Anything else remains to be seen
 
@@ -503,16 +500,12 @@ A key point is that each model seemed to have the same ROC score across distribu
 
 > [!bug] Fix the scales when doing a cross comparison
 
-| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.09.59.excalidraw\|center]] |
-| ------------------------------------------------------------------------------------------------------- |
-| Confusion matrix comparison (the scales are different atm, I'll fix later)                              |
 
 
 
 
-| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.13.04.excalidraw\|center]] |
-| ------------------------------------------------------------------------------------------------------- |
-| Final training curve comparison                                                                         |
+
+
 - Note that for MSAL, the original training curves were lost because while I trained the model with more epochs on request. I need to improve my curve generation to retain the previous session's data
 
 
@@ -528,9 +521,7 @@ Distribution by mass, and distribution by ROC mass
 | Score distribution Comparison by Mass                                                                   |
 
 
-| ![[../../../../../../Supplemental Files/images/CNN Development 2025-04-24 16.28.25.excalidraw\|center]] |
-| ------------------------------------------------------------------------------------------------------- |
-| ROC Score by mass                                                                                       |
+
 ### Group performance further analysis
 I think in terms of more rigorous analysis I'd want to
 - Test each model on an arbitrary amount of noise, and plot to see which does better
@@ -575,7 +566,7 @@ We're gonna have new data beginning of June.
 Okay actually using the heatmap idea from Lauren and Gabe, I at least figured out why the noise accuracy and AuC graphs were different!
 The AuC works off of relative score differences, while accuracy works off of the decision boundary. The MS models simply shot away from the contrasted region instantly!
 
-![[../../../../../../Supplemental Files/images/CNN Development 2025-05-12 01.40.09.excalidraw]]
+
 
 Why though is still a mystery, but it seems like they are at least pulling from different features.
 
@@ -672,6 +663,7 @@ lxplus preprocess command
 | TRAIN | /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5 |
 | VAL   | /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5   |
 
+
 ```
  python preprocess.py --out-dir $ALP_DATA_PATH/sparseCalc --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5"
 ```
@@ -684,6 +676,7 @@ Testing Gabe's smearing hypothesis: If the particles are in motion, then maybe t
 >If I had to guess that's probably where the performance is suffering. Though maybe because for the CNN we have to "re-bin" the data, it's smearing the shower and making it more difficult to classify
 
 To do this, I first wanted to personally visualize the binning and see if an increased binning resolution did in fact help.
+
 ![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250530000754.png)
 ![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250530000759.png)
 It seems like it does! The ALP is clearly smeared, and the smearing isn't obvious with the lower binning. Note that I selected a random ALP high mass event to visualize above so that my human eye could distinguish the differences.
@@ -722,8 +715,10 @@ GOAL: Submit at least one job by today
 2. Setup conda env (Shower)
 3. Write out jobs
 4.
-
-`systemctl --user start tmux.service`
+$G4CWTYgbqjsCdb
+```
+systemctl --user start tmux.service
+```
 
 [Lauren May 30th](../../../Lauren%20May%2030th.md)
 lxplus912.cern.ch
@@ -837,6 +832,157 @@ MAYBE?
 
 
 ```
-python preprocess.py --out-dir $ALP_DATA_PATH/multiTask/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --batch-size 10000
+python preprocess.py --out-dir $ALP_DATA_PATH/multiTask/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --batch-size 10000 --grid-size 64
 
 ```
+
+
+
+For the group meeting, Mini-Lar is a simulation, ATLAS is also refined simulated data?
+- Why are we using $\pi^{0}$s
+- The DNN needed like 50 epochs, why?
+Took only samples within the same compared ranges
+I think something happened but i cant understand whats happening cause i just got whooshed
+Multitask is looking pretty good! 10 epochs in and we're already outperforming by .01
+I do need to tweak the loss function though when I get around to hyperparam tuning.
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250616094951.png)
+
+![](../../../../../../Supplemental%20Files/images/Pasted%20image%2020250616102651.png)
+
+
+
+```
+python preprocess.py --out-dir $ALP_DATA_PATH/multiTask/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --batch-size 10000 --grid-size 64 --norm max_cell
+
+python trainingMain.py --no-early-stopping --epochs 20 --model SpConv_SS3L  --batch-size 32
+```
+
+
+Okay i think we're really pushing the low mass barrier now
+![[../../../../../../Supplemental Files/images/CNN Development 2025-06-17 00.37.27.excalidraw]]
+
+
+```
+python layer_diagnostics.py \
+    --h5-path "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" \
+    --spconv-metadata $ALP_DATA_PATH/multiTask/preprocessed/test_data_metadata_spconv.json \
+    --n-events 100
+```
+
+
+Accidentally crushed the spacial shape dumped all layer enegies ot the first layer. I now have the energy at each layer given a voxel as a feature.
+
+For a prelim test I dropped to 32x32 binning (also cause forgot flag)
+
+>Just with straight adding in the layer energy features back and no other changes, the model is performing substantially worse (AuC .64). I'm not completely sure what caused the drop but I'm running my older tests to check. My best guess is that the energies are more sparse now that they're better distributed?
+
+I'm pulling back up to 64x64 to confirm that the only change was breaking out the layer energies. Since all I was doing was simply summing them, I'm not sure why things should be performing worse now?
+- **Is it the weighted barycenter energies?** Well when I removed the barycenter feature entirely, it should have been better.
+940 session 7
+
+
+Well now the model is clearly overfitting, training and validation loss are diverging.
+For now I'm setting $\beta=0$ so I can only focus on the first head.
+According to [this](https://medium.com/geekculture/how-does-batch-size-impact-your-model-learning-2dd34d9fb1fa), my large batch sizes might be a *really* bad idea
+
+Test Loss: 0.6380
+Test Accuracy: 60.51%
+ROC AUC: 0.6628
+
+Final Test Results:
+Accuracy: 60.51%
+ROC AUC: 0.6628
+
+Something is up, and i dont know how to identify it.
+
+Latest trainigng overnight
+- batch size 32
+- grid size 64
+- $\alpha=1$,$\beta = 0$
+- Normalization `max_cell`. DIFFERENT THAN CLUSTER
+
+
+Make a series of plots of the data so I cam compare
+
+XYZ, color plot of the particles so I can see that I know what's going on. Make sure it looks correct, print stats that look like the data
+- original
+- preprocessed
+- Fed in tensors
+- directly compare the events, give them IDs or something
+——
+
+- Make sure I'm matching the labels right
+
+Try training on the old non-smeared data and see if my performance remains the same. Then I can see if I'm somehow changing the max_e_cell basis.
+- Just like, do it today cause it seems very doable
+
+Pytorch tensorflow library called Zapp. It does feature importances, toolkits for looking into a blackbox of the algo.
+- I can use this to go back and look into it
+
+Yeah I can just go back and start from scratch
+
+Could try making the model smaller, and dfop the last layer
+
+
+- .79 to .78
+```
+python preprocess.py --out-dir $ALP_DATA_PATH/multiTask/preprocessed --chunk-size 10000 --val "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_VAL.h5" --test "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5" --train "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TRAIN.h5" --batch-size 10000 --grid-size 64 --norm max_cell
+
+python trainingMain.py --no-early-stopping --epochs 20 --model SpConv_SS3L  --batch-size 32
+```
+session 2
+
+okay so like, training on the barycenter raw features was bad
+
+Maybe the model is too simple?
+There's a paper which she might have sent me by ben Nackman
+
+[Batch size 128](https://pdf.sciencedirectassets.com/271580/1-s2.0-S0168900219X00340/1-s2.0-S0168900219312999/main.pdf?X-Amz-Security-Token=IQoJb3JpZ2luX2VjEMf%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEaCXVzLWVhc3QtMSJIMEYCIQDIRV8ast0pij0HSYW1Aer1UUdpzswXp2WidhlmTZjgQwIhALWgN61PfNbYIjxhu%2FjzlxP0RwExSZMvr08TZXzye9PXKrsFCMD%2F%2F%2F%2F%2F%2F%2F%2F%2F%2FwEQBRoMMDU5MDAzNTQ2ODY1Igx1dcVhmILyIOX6TRYqjwWEwfpUh4rTELSvRXuToiwK7r4H0HJBOp1533f%2BEb%2FOhweshvxKe99WTfr8tH%2BHTCsIc4xYST8lNiDOvK8Xnhh5VTmCe1iz%2BkAc9CAZVyVQbaoirKXXDcZ0XRg22s%2FkrL5W6mMKWSLkuQAEhGqAM32meuWcG6TdjPSBZ4Xd%2BbcyiE33UwpizxMQ7IzIR1ByObXVBEY4KUqtbRyDkAOffd2uVlD%2BqWPfvAHvX8%2B%2B7g7ygpzSHRmCXenZsq1iXZPTXxolxdM7nZZ4A7SHNDjUeLDR4x3KLjP0tM5aAy0qGt5NNP6DtkK5OVBguLJ9EBV6zWTF6GkecF%2Fe0Po5X9iMM5rAqE1G8ErrsiipmUIDWLkLxDzi5UARE41PjlHmQexeYkE6bCJ1vdWGmvGawpApXldCcrr8tzM8RSI7PalCszZHmeUeYMcx4WPiiXd7a5sGjw8Xgw2ql2h1yGDoPYxKBUcclvM1wK8jGUwBqzjWzNLN9EmC%2FBayrOgrFfXB2%2FldVGXTdXI0ImMkYzOXJAfrxycC4nfkauiuBZUy4oAgKrZJ71%2ByUJ%2F1bqrZBIcWVVHd273mqxfTU6Da5ir%2BB30hr0ULbIpzQjN2eUjGVd0toUUtELLf%2FmjY4LI%2FfSLaH00EsYFTIiJqbneSLOzACmL9uk4OA5fFzoRoijNTK1QwUOSGSOYUIHTwxItIdEph%2FLzZDe31LBcX8TJh02MBj%2BIp6%2Bes%2ByojcbmOkAiGE4Hl%2BQ0WAklXmXZf%2BiozM3t16%2Bb5zA0M9YgqwzDFWchMeMCdG7WyxVYlWnh9Rjy5EPyd5GpbTE%2F2Qci3%2Bb8vB2liTNYtZbsMuXLBC8cU%2Fajr%2FXdWoQ7%2BKoChWIdp03wqqarNNmFSMNjGisMGOrABf0LfzyfPMeTIU7ipjAdWfU%2Fu7boYmR%2FYhH1LMn9m0QQh4BosKxy%2FwFUvq9IG4ZsYLOTWqO%2FAa1zSGFc0y0mPFHTHJ5NRoXadphW9jzuyOrYJJbbqPl44zXISYHojnuhrxkEtXS7OwwQqXybX%2B58PaPbPJkedodkjp8P1lgUG9%2BLxu%2BZe%2F2pmyzLpAose9ySdwv96SGXutkEGWbwwC7%2BcP%2FyveP62dM9piur4tIdpFXc%3D&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20250630T155008Z&X-Amz-SignedHeaders=host&X-Amz-Expires=300&X-Amz-Credential=ASIAQ3PHCVTY3OOBRWWT%2F20250630%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Signature=524403ad1d4349d8b2d4f4ffeae0da643418046c178dc3fba9806f5b62d73874&hash=2e969d44422f965eca0e911a0171da696fac67bf5bcbee4d8f0c4f44770096f1&host=68042c943591013ac2b2430a89b270f6af2c76d8dfd086a07176afe7c76c2c61&pii=S0168900219312999&tid=spdf-8c8d67a6-772d-4ad2-b536-3f5fdc4341b7&sid=b823646a38c5404a1358a833c5f85c698c1egxrqa&type=client&tsoh=d3d3LnNjaWVuY2VkaXJlY3QuY29t&rh=d3d3LnNjaWVuY2VkaXJlY3QuY29t&ua=171c5f565102035451&rr=957ed14c1a231455&cc=us)
+Could try making the model bigger to see that things work
+They need to be pushing this to publication soon, so like aiming for winter. Me and the transformer
+See if I can improve things by the hyperparameters, then focus on making the repo ready on gitlab/github.
+Go through how her DNN is setup with her readme, because I should be able to run her DNN the same way she runs her DNN.
+
+Finish up the CNN on hyperparams, then make the repo publishable.
+
+Work on hyper-parameter optimization for next week.
+In terms of time line, im not hugely involved with writing the paper (same as her), starting in the fall it would be pretty reasonable to start working on the Athena and root things with the real data
+Inconsistent starting July.
+
+
+
+/eos/user/a/azamer/data/ALP_HDF5/multiTask/preprocessed
+
+Goal to get the paper ready for publication by the end of August
+upload what the current code that I have to gitlab and make it so that she has instructions to follow so she can run it, and then convert it to the YAML system to validate working it. I can work through this over the weekend, this is just an audit.
+Push what I have today so she can present on so that she has access to everything, along with making sure it's refactored.
+
+
+Make tensors, how normalizing them
+To make the tensors, it's the zero binning system we described
+
+XY as coordinates, $e_{1}$,$e_{2}$,$e_{3}$, bary_x(cell distance), bary_y (cell distance)
+![[../../../../../../Supplemental Files/images/CNN Development 2025-07-17 10.07.03.excalidraw]]
+https://github.com/facebookresearch/SparseConvNet - Send her the visual of how it's working
+- **This isn't the library I am using, but it's the same source paper**
+Been using cluster norm
+
+
+The way her YAMl works is she tells it what she wants it to do, and it has a script called like `test` which just takes all the important model information inside the YAML. What would be good to have a writeup of the different tests I've done, architectures, how it affected the loss function if i did end up overtraining. Just clean up the documentation for how this ended up training.
+Then also like upload what the working form of the code works, then we can both present the current status of the CNN at the Monday meeting. Just push like right after the meeting
+
+Move my pretrained models to a public directory on lxplus, along with the tensor files. I can just directly share Lauren on these
+Share the environment with her.
+Send her the directory uchicago environment (make it public through command-line).
+Send her everything on UChicago.
+In lxplus do it through the command-line too
+There is not a quicker way to do it than rsync :(
+- I mean there's SCP
+
+Aerosolized nicotine alarm clock
+
+Share environment on both, files of preprocessed tensors on both, preprocessed models, and all the code, that way she can run it herself.
+She'll be in contact over Mattermost on how she goes ad if she finishes and all that.
+Make it so she can run it as soon as possible.
+x
