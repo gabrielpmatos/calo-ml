@@ -63,21 +63,17 @@ def analyze_mass_distribution(masses, labels):
     """Analyze and print the distribution of events by mass"""
     print("\n=== Mass Distribution Analysis ===")
 
-    # Round masses to handle floating point precision
     masses_rounded = np.round(masses, 3)
 
-    # Separate by class
     alp_mask = labels == 1
     photon_mask = labels == 0
 
     alp_masses = masses_rounded[alp_mask]
     photon_masses = masses_rounded[photon_mask]
 
-    # Count events at each mass
     alp_mass_counts = Counter(alp_masses)
     photon_mass_counts = Counter(photon_masses)
 
-    # Get all unique masses
     all_unique_masses = sorted(set(list(alp_mass_counts.keys()) + list(photon_mass_counts.keys())))
 
     print(f"\nTotal unique mass values: {len(all_unique_masses)}")
@@ -103,7 +99,6 @@ def analyze_mass_distribution(masses, labels):
     print("-" * 50)
     print(f"{'TOTAL':>12} | {total_alps:>8} | {total_photons:>8} | {total_alps + total_photons:>8}")
 
-    # Also print some statistics
     print("\nMass statistics:")
     print(f"  Number of events with mass = 0: {np.sum(masses_rounded == 0)}")
     print(f"  Number of events with mass > 0: {np.sum(masses_rounded > 0)}")
@@ -116,14 +111,11 @@ def analyze_mass_distribution(masses, labels):
 def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     """Create 2D histogram of CNN scores vs mass with enhanced contrast"""
 
-    # First, analyze the mass distribution
     unique_masses, alp_mass_counts, photon_mass_counts = analyze_mass_distribution(masses, labels)
 
     # Set up the figure
     fig, ax = plt.subplots(figsize=(12, 9))
 
-    # Define bins based on actual data range
-    # Since masses are discrete, center bins around the actual values
     mass_min = 0.0
     mass_max = 2.5
     bin_width = 0.01  # 10 MeV bin width
@@ -145,23 +137,18 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     # Combine histograms
     total_hist = alp_hist + photon_hist
 
-    # Create the heatmap
     im = ax.imshow(
         total_hist.T,
         origin="lower",
         aspect="auto",
         extent=[mass_min, mass_max, 0.0, 1.0],
-        cmap="plasma",  # Changed to plasma for better contrast
+        cmap="plasma",  
         interpolation="nearest",
     )
 
-    # Set explicit axis limits
     ax.set_xlim(mass_min, mass_max)
     ax.set_ylim(0.0, 1.0)
 
-    # Add the pink box overlay for problematic low-mass region
-
-    # Customize the plot
     ax.set_xlabel("ALP Mass (GeV)", fontsize=14)
     ax.set_ylabel("CNN Score", fontsize=14)
     ax.set_title(f"{model_name} - Score Distribution by Mass", fontsize=16)
@@ -201,14 +188,9 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
-    # Create enhanced contrast version with log scale
     fig_log, ax_log = plt.subplots(figsize=(12, 9))
 
-    # Apply threshold and contrast enhancement
     hist_enhanced = total_hist.copy()
-
-    # Option 1: Apply power transformation for better contrast
-    # hist_enhanced = np.power(hist_enhanced, 0.7)  # Adjust exponent for contrast
 
     # Option 2: Apply percentile-based clipping
     vmin = np.percentile(hist_enhanced[hist_enhanced > 0], 5)  # 5th percentile
@@ -220,13 +202,12 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
         origin="lower",
         aspect="auto",
         extent=[mass_min, mass_max, 0.0, 1.0],
-        cmap="hot",  # Hot colormap for high contrast
+        cmap="hot",  
         interpolation="nearest",
-        norm=LogNorm(vmin=vmin + 1, vmax=vmax + 1),  # Adjusted limits
+        norm=LogNorm(vmin=vmin + 1, vmax=vmax + 1),  
     )
 
-    # Add contour lines for better visualization of structure
-    contour_levels = [10, 50, 100, 500, 1000]  # Adjust levels as needed
+    contour_levels = [10, 50, 100, 500, 1000]  
     contours = ax_log.contour(
         np.linspace(mass_min, mass_max, hist_enhanced.shape[0]),
         np.linspace(0, 1, hist_enhanced.shape[1]),
@@ -238,7 +219,6 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     )
     ax_log.clabel(contours, inline=True, fontsize=8, fmt="%d")
 
-    # Set the same axis limits and annotations
     ax_log.set_xlim(mass_min, mass_max)
     ax_log.set_ylim(0.0, 1.0)
 
@@ -270,11 +250,9 @@ def create_score_mass_heatmap(scores, labels, masses, model_name, save_path):
     # Create a third version with extreme contrast
     fig_extreme, ax_extreme = plt.subplots(figsize=(12, 9))
 
-    # Apply more extreme transformation
     hist_extreme = total_hist.copy()
-    hist_extreme = np.power(hist_extreme, 0.5)  # Square root transformation
+    hist_extreme = np.power(hist_extreme, 0.5)  
 
-    # Apply stronger threshold
     threshold = np.percentile(hist_extreme[hist_extreme > 0], 10)
     hist_extreme[hist_extreme < threshold] = 0
 
@@ -332,22 +310,17 @@ def main():
     test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
     test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, device=device, shuffle=False)
 
-    # Path to raw HDF5 file for mass information
     raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
 
-    # Process each model
     for model_key, config in MODEL_CONFIGS.items():
         print(f"\n{'='*50}")
         print(f"Processing {model_key} - {config['name']}")
         print("=" * 50)
 
-        # Load model
         model = load_model(config, device)
 
-        # Get predictions with mass
         scores, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
 
-        # Print summary statistics
         alp_mask = labels == 1
         photon_mask = labels == 0
         print("\nDataset summary:")
@@ -355,7 +328,6 @@ def main():
         print(f"  ALPs: {np.sum(alp_mask)} ({np.sum(alp_mask)/len(labels)*100:.1f}%)")
         print(f"  Photons: {np.sum(photon_mask)} ({np.sum(photon_mask)/len(labels)*100:.1f}%)")
 
-        # Create heatmap (this function also prints detailed mass distribution)
         save_path = os.path.join(PLOT_DIR, f"{model_key}_score_mass_heatmap.png")
         create_score_mass_heatmap(scores, labels, masses, config["name"], save_path)
 

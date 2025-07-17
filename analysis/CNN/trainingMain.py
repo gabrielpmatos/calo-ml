@@ -10,7 +10,7 @@ import os.path
 import pandas as pd
 import argparse
 from trainingAnalysisFunctions import plot_training_curves, plot_roc_curve, evaluate_model
-
+import json
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
@@ -53,17 +53,43 @@ def create_model(model_name, input_shape):
         raise ValueError(f"Unknown model: {model_name}")
 
 
+def save_sweep_results(args, test_results, history, output_dir):
+    sweep_results = {
+        "job_id": args.job_id,
+        "hyperparameters": {
+            "learning_rate": args.learning_rate,
+            "batch_size": args.batch_size,
+            "alpha": args.alpha,
+            "beta": args.beta,
+            "weight_decay": args.weight_decay,
+            "optimizer": args.optimizer,
+            "epochs": args.epochs
+        },
+        "final_results": {
+            "test_accuracy": test_results["accuracy"],
+            "test_auc": test_results["roc_auc"],
+            "final_train_loss": history["train_loss"][-1],
+            "final_val_loss": history["val_loss"][-1],
+            "epochs_trained": len(history["train_loss"])
+        }
+    }
+    
+    with open(f"{output_dir}/sweep_results.json", "w") as f:
+        json.dump(sweep_results, f, indent=2)
+
 def train_model(
     model,
     train_loader,
     val_loader,
+    optimizer,
     n_epochs=20,
     device="cuda",
     starting_epoch=0,
     learning_rate=0.001,
     early_stopping=True,
     alpha=1.0,
-    beta=0.1,
+    beta=0.3,
+    
 ):
     """ "
     Train the CNN model with memory optimizations
@@ -86,7 +112,7 @@ def train_model(
         print(f"Multi-task model detected. Loss weights: α={alpha} (classification), β={beta} (mass regression)")
     else:
         print("Single-task model detected.")
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate, weight_decay=1e-5)
+
     scheduler = lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.1, patience=3, verbose=True)
 
     # For tracking metrics
@@ -157,7 +183,6 @@ def train_model(
                             mass_criterion = nn.MSELoss()
                             mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
                             # Weighted combination
-                            alpha, beta = 1.0, 0.1  # You can tune these
                             loss = alpha * class_loss + beta * mass_loss
                         else:
                             loss = class_loss  # No ALPs in batch, only classification loss
@@ -245,7 +270,6 @@ def train_model(
                             alp_mask = (targets == 1).squeeze()
                             if alp_mask.sum() > 0:
                                 mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
-                                alpha, beta = 1.0, 0.1
                                 val_loss += (alpha * class_loss + beta * mass_loss).item()
                             else:
                                 val_loss += class_loss.item()
@@ -325,7 +349,7 @@ def train_model(
                 best_model = model.state_dict().copy()
                 torch.save(best_model, f"{output_dir}/best_model.pth")
                 patience_counter = 0
-            else:
+            elif early_stopping:
                 patience_counter += 1
                 if patience_counter >= patience:
                     print("Early stopping triggered")
@@ -399,20 +423,42 @@ def main():
         help="Path to saved model for continued training",
     )
     parser.add_argument(
-        "--early-stopping",
-        type=bool,
-        help="whether the training should stop early if the validation loss does not improve over one epoch",
-        default=True,
+    "--early-stopping",
+    action="store_true", 
+    default=True,
+    help="Enable early stopping"
+)
+    parser.add_argument(
+        "--alpha",
+        type=float,
+        help="multitask weight for classification",
+        default=1,
     )
+    parser.add_argument(
+        "--beta",
+        type=float,
+        help="multitask weight for mass classification",
+        default=0,
+    )
+
+    parser.add_argument(
+        "--optimizer",
+        type=str,
+        default = "Adam",
+        choices=["Adam", "AdamW", "SGD"],
+        help="Optimizer to use for training (default: Adam)",
+    )
+    parser.add_argument("--weight-decay", type=float, default=1e-5)
+    parser.add_argument("--job-id", type=str, default="default", 
+                   help="Unique job identifier")
+
     args = parser.parse_args()
-    output_dir = f"output/{args.model}"
+    output_dir = f"output/{args.model}_{args.job_id}"
     os.makedirs(output_dir, exist_ok=True)
     if not args.model_path:
         args.model_path = f"{output_dir}/final_model.pth"
 
-    # Create output directory
 
-    # Clear GPU memory first
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         gc.collect()
@@ -435,7 +481,16 @@ def main():
     if args.continue_training:
         if os.path.exists(args.model_path):
             print(f"Loading model from {args.model_path} to continue training...")
-            model.load_state_dict(torch.load(args.model_path, map_location=device))
+
+            checkpoint = torch.load(args.model_path, map_location=device)
+            if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
+                # If it's a full checkpoint with state dict
+                model.load_state_dict(checkpoint["model_state_dict"])
+                starting_epoch = checkpoint.get("epoch", 0)
+                print(f"Resuming from epoch {starting_epoch}")
+            else:
+                model.load_state_dict(checkpoint)
+                print("loaded from state dict")
             print("Model loaded successfully!")
         else:
             print(f"Warning: Model file {args.model_path} not found. Starting with a new model.")
@@ -502,6 +557,15 @@ def main():
         test_loader = DataLoader(
             test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
         )
+    if args.optimizer == "Adam":
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate, 
+                                    weight_decay=args.weight_decay)
+    elif args.optimizer == "AdamW":
+        optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, 
+                                    weight_decay=args.weight_decay)
+    elif args.optimizer == "SGD":
+        optimizer = torch.optim.SGD(model.parameters(), lr=args.learning_rate, 
+                                momentum=0.9, weight_decay=args.weight_decay)
 
     # Train model
     print(f"Starting training for {args.epochs} epochs...")
@@ -509,19 +573,25 @@ def main():
         model,
         train_loader,
         val_loader,
+        optimizer,
         n_epochs=args.epochs,
         device=device,
         starting_epoch=starting_epoch,
         learning_rate=args.learning_rate,
         early_stopping=args.early_stopping,
+        alpha=args.alpha,
+        beta=args.beta,
+        
     )
 
     # Plot final training curves
-    plot_training_curves(history, save_path=f"{output_dir}/final_training_curves.png")
+    # plot_training_curves(history, save_path=f"{output_dir}/final_training_curves.png")
 
     # Evaluate on test set
     print("Evaluating on test set...")
     test_results = evaluate_model(trained_model, test_loader, device=device)
+    save_sweep_results(args,test_results, history, output_dir)
+
 
     # Print final results
     print("\nFinal Test Results:")

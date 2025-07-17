@@ -52,6 +52,8 @@ def plot_roc_curve(all_preds, all_labels, save_path="output/roc_curve.png"):
     Generate and plot ROC curve
     """
     # Flatten arrays
+    if isinstance(all_preds, tuple):
+        all_preds = all_preds[0]
     all_preds = all_preds.flatten()
     all_labels = all_labels.flatten()
 
@@ -91,18 +93,36 @@ def evaluate_model(model, test_loader, device="cuda"):
     criterion = nn.BCELoss()
 
     with torch.no_grad():
-        for data, targets in test_loader:
-            if hasattr(data, 'features'):  
-                # SpConv tensor
+        for batch_data in test_loader:
+            # Handle different batch formats (with/without masses)
+            if len(batch_data) == 3:  # SpConv with masses: (data, targets, masses)
+                data, targets, masses = batch_data
                 targets = targets.float().view(-1, 1)
-                # SpConv tensor already on device from collate function
-            else: 
-                 # Regular tensor
-                data = data.to(device)
-                targets = targets.to(device).float().view(-1, 1)
+                # SpConv tensors already on device from collate function
+            elif len(batch_data) == 2:  # Regular format: (data, targets)
+                data, targets = batch_data
+                if hasattr(data, 'features'):
+                    # SpConv tensor without masses
+                    targets = targets.float().view(-1, 1)
+                else:
+                    # Regular tensor
+                    data = data.to(device)
+                    targets = targets.to(device).float().view(-1, 1)
 
-            outputs = model(data)
-            test_loss += criterion(outputs, targets).item()
+            model_outputs = model(data)
+
+            # Handle multitask vs single-task models
+            if isinstance(model_outputs, tuple):
+                # Multitask model (classification, mass_regression)
+                outputs, mass_outputs = model_outputs
+                # Only use classification loss for evaluation
+                loss = criterion(outputs, targets)
+            else:
+                # Single-task model
+                outputs = model_outputs
+                loss = criterion(outputs, targets)
+
+            test_loss += loss.item()
 
             preds = (outputs > 0.5).float()
             correct += (preds == targets).sum().item()

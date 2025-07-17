@@ -7,22 +7,22 @@ import matplotlib.cm as cm
 from torch.utils.data import DataLoader
 from sklearn.metrics import roc_curve, auc
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
-from CNNs.singleStreams import CalorimeterCNN
-# from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset, get_dataloader
-# from spCNN.SS3L import CalorimeterCNN
+# from CNNs.singleStreams import CalorimeterCNN
+from spCNN.spConvDataset import SpConvDataset as ChunkedPreprocessedDataset, get_dataloader
+from spCNN.SS3L import CalorimeterCNN
 
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
-TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
+TEST_PATH = MAIN_PATH + "/multiTask/preprocessed/test_data_metadata_spconv.json"
 
-MODEL_PATH = "./output/SSAL/continued_model.pth"
+MODEL_PATH = "./output/SpConv_SS3L/final_model.pth"
 
 
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64
-    model = CalorimeterCNN(input_shape=(6, grid_size, grid_size))  #
+    model = CalorimeterCNN(input_shape=(3, grid_size, grid_size))  #
     model.to(device)
 
     # Load the saved weights
@@ -47,12 +47,17 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     model.eval()
     all_preds = []
     all_labels = []
+    all_predicted_massses = []  
     all_indices = []  # To track original indices
 
     # Get predictions from model
     with torch.no_grad():
-        for i, (data, labels) in enumerate(test_loader):
+        for i, batch_data in enumerate(test_loader):
             # Get batch indices
+            if len(batch_data) == 3:  # (data, labels, masses)
+                data, labels, masses = batch_data
+            else:  # (data, labels) - backward compatibility
+                data, labels = batch_data
             if hasattr(data, "batch_size"):
                 batch_size = data.batch_size
             else:
@@ -63,6 +68,11 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
             batch_indices = list(range(i * batch_size, min((i + 1) * batch_size, len(test_loader.dataset))))
 
             outputs = model(data)
+            if isinstance(outputs, tuple):  # Multi-task model
+                classification_outputs, mass_outputs = outputs
+                outputs = classification_outputs  
+            else:  
+                outputs = outputs
 
             # Convert to numpy and handle different shapes safely
             batch_preds = outputs.cpu().numpy().flatten()
@@ -372,7 +382,8 @@ def main():
     # Load test dataset
     print("Loading test dataset...")
     test_dataset = ChunkedPreprocessedDataset(TEST_PATH, max_chunks_in_memory=5)
-    test_loader = DataLoader(test_dataset, batch_size=32, num_workers=2, shuffle=False)
+    test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, shuffle=False
+                                 ,device = device)
 
     # Get original HDF5 file path
     raw_h5_path = get_raw_h5_path(TEST_PATH)

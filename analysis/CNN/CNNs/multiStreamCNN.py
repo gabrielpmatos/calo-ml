@@ -41,7 +41,6 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout2d(0.15),
         )
 
-        # Layer 4 stream (wider spread)
         self.layer4_stream = nn.Sequential(
             nn.Conv2d(1, 16, kernel_size=7, padding=3),
             nn.BatchNorm2d(16),
@@ -50,7 +49,6 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout2d(0.2),
         )
 
-        # Layer 5 stream (wider spread)
         self.layer5_stream = nn.Sequential(
             nn.Conv2d(1, 8, kernel_size=7, padding=3),
             nn.BatchNorm2d(8),
@@ -61,20 +59,17 @@ class CalorimeterCNN(nn.Module):
 
         # Layer 6 stream (extremely wide but very sparse)
         self.layer6_stream = nn.Sequential(
-            nn.Conv2d(1, 4, kernel_size=9, padding=4),  # Minimal filters due to extreme sparsity
+            nn.Conv2d(1, 4, kernel_size=9, padding=4), 
             nn.BatchNorm2d(4),
             nn.ReLU(),
             nn.MaxPool2d(2),
             nn.Dropout2d(0.3),
         )
 
-        # Cross-connection layers (for layer correlations)
         self.cross_12 = nn.Conv2d(16, 16, kernel_size=1)
         # Layer 1->2 (negative correlation)
         self.cross_56 = nn.Conv2d(8, 4, kernel_size=1)
-        # Layer 5->6 (positive correlation)
 
-        # Second stage: process merged features
         self.merged_conv = nn.Sequential(
             nn.Conv2d(16 + 16 + 16 + 16 + 8 + 4, 128, kernel_size=3, padding=1),
             nn.BatchNorm2d(128),
@@ -93,11 +88,11 @@ class CalorimeterCNN(nn.Module):
 
         # Final fully connected layers
         self.fc = nn.Sequential(
-            nn.Linear(self.flat_features, 256),  # Reduced from 512 to save parameters
+            nn.Linear(self.flat_features, 256),  
             nn.BatchNorm1d(256),
             nn.ReLU(),
             nn.Dropout(0.3),
-            nn.Linear(256, 64),  # Reduced from 256 to save parameters
+            nn.Linear(256, 64),  
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.Dropout(0.3),
@@ -117,8 +112,7 @@ class CalorimeterCNN(nn.Module):
         l5 = self.layer5_stream(x_layers[4])
         l6 = self.layer6_stream(x_layers[5])
 
-        # Apply cross-connections (based on layer correlations)
-        # Negative correlation between layers 1 & 2 (subtract)
+
         l1_adapted = self.cross_12(l1)
         l2 = l2 - 0.2 * F.interpolate(l1_adapted, size=l2.shape[2:], mode="bilinear", align_corners=False)
 
@@ -132,14 +126,10 @@ class CalorimeterCNN(nn.Module):
     def forward(self, x):
         # Process through layer-specific streams with cross-connections
         x = self._process_streams(x)
-
-        # Further processing with merged features
         x = self.merged_conv(x)
 
-        # Flatten features
         x = x.view(x.size(0), -1)
 
-        # Final classification
         x = self.fc(x)
 
         return x

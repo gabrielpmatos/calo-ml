@@ -1,0 +1,1 @@
+Contained inside this folder is the two files required to compile the sparse convolution loader for the model. 

@@ -41,10 +41,8 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout2d(0.15),
         )
 
-        # Cross-connection only for layer 1-2 (negative correlation)
         self.cross_12 = nn.Conv2d(16, 16, kernel_size=1)
 
-        # Second stage: process merged features
         self.merged_conv = nn.Sequential(
             nn.Conv2d(16 + 16 + 16 + 16 + 8 + 4, 128, kernel_size=3, padding=1),
             nn.BatchNorm2d(128),
@@ -53,7 +51,6 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout2d(0.2),
         )
 
-        # Calculate flattened size
         with torch.no_grad():
             x = torch.zeros(1, *input_shape)
             dummy_processed = self._process_streams(x)
@@ -83,10 +80,8 @@ class CalorimeterCNN(nn.Module):
         l2 = self.layer2_stream(x_layers[1])
         l3 = self.layer3_stream(x_layers[2])
 
-        # Create zero-filled tensors for layers 4-6
         # (still using the original inputs)
         l4 = torch.zeros_like(l1)
-        # Same shape as l1 but filled with zeros
         l5 = torch.zeros(l1.shape[0], 8, l1.shape[2], l1.shape[3], device=l1.device)
         l6 = torch.zeros(l1.shape[0], 4, l1.shape[2], l1.shape[3], device=l1.device)
 
@@ -101,12 +96,9 @@ class CalorimeterCNN(nn.Module):
         # Same forward pass as original
         x = self._process_streams(x)
 
-        # Further processing with merged features
         x = self.merged_conv(x)
 
-        # Flatten features
         x = x.view(x.size(0), -1)
 
-        # Final classification
         x = self.fc(x)
         return x
