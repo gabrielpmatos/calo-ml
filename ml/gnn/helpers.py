@@ -103,6 +103,7 @@ def plot_score(alps, gammas, config):
     ax.grid()
     plt.title(f"Classifier Score ({model_name})")
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    plt.savefig(f"{plot_dir}/{model_name}/score.png", bbox_inches = "tight")
     plt.savefig(f"{plot_dir}/{model_name}/score.pdf", bbox_inches = "tight")
     plt.close()
 
@@ -149,6 +150,7 @@ def plot_roc_by_mass(alps, gammas, config):
     ax.grid()
     plt.title(f"ROC Curve ({model_name})")
     plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.pdf")
+    plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.png")
     plt.close()
 
 def plot_sic(alps, gammas, config):
@@ -831,6 +833,37 @@ def plot_mean_resolution(alps, config, palp_cut=0.8):
 
     return params, covariance
 
+def overlay_rocs(configs, labels):
+    colors = ["r", "b", "g", "c", "m", "y", "k"]
+    fig, ax = plt.subplots()
+    for i, (config, label) in enumerate(zip(configs, labels)):
+        model_name = get_model_name(config)
+        h5_names = glob.glob(f"{config}/ckpts/*.h5")
+        if len(h5_names) != 1:
+            print(f"Problem with h5s in {config}: h5 names = {h5_names}")
+            exit()
+        else:
+            h5_name = h5_names[0]
+
+        f = h5py.File(f"{project_directory}/ml/gnn/{h5_name}","r")
+        jets = f.get("jets")[:]
+
+        print(f"Plotting roc for {config}")
+
+        fpr, tpr, thresholds = roc_curve(jets["truth_label"], jets[f"{model_name}_palp"])
+        roc_auc = auc(fpr, tpr)
+        ax.plot(fpr, tpr, color=colors[i], label=f'{label} (AUC = {roc_auc:.3f})', alpha=0.6, linewidth=1)
+
+    ax.plot([0, 1], [0, 1], color='black', linestyle='--')
+    ax.set(xlim=[0.0, 1.0], ylim=[0.0, 1.05], 
+        xlabel="False Positive Rate", ylabel="True Positive Rate",
+        title="Receiver Operating Characteristic (ROC) Curve")
+    ax.legend(loc="lower right")
+    ax.grid()
+    plt.title(f"ROC Curve ({model_name})")
+    plt.savefig(f"{plot_dir}/rocs_overlayed.png")
+    plt.close()
+
 def make_plots(configs, excluded=[""]):
 
     for config in configs:
@@ -876,14 +909,18 @@ if __name__ == "__main__":
     mass_varn = "particle_m"
     
     #configs += glob.glob("logs/photon_jets_gnn_new_20250428-T144305") 
-    configs += ["logs/photon_jets_gnn_alp_gamma_50_300_GeV_hadd_20250603-T200647"]
-    configs += ["logs/photon_jets_gnn_calo_ml_LATEST_20250603-T145246"]
+    configs += ["logs/photon_jets_gnn_optuna_s1_t6_20250531-T182225"]
+    configs += ["logs/photon_jets_gnn_optuna_s2_t6_20250606-T110748"]
+    configs += ["logs/photon_jets_gnn_optuna_s3_t13_20250715-T111157"]
     #configs += ["logs/photon_jets_gnn_log_20250529-T162021"]
     #configs += ["logs/photon_jets_gnn_lin_20250529-T110514"]
     masses = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
     data_test_file = f"{project_directory}/samples/hdf5/{sample_name}_TEST.h5"
 
+    labels = ["Stage 1", "Stage 2", "Stage 3"]
+
+    overlay_rocs(configs,labels)
     if args.write_configs:
         write_configs()
     if args.plot_training_metrics:

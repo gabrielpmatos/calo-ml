@@ -177,6 +177,7 @@ def staged_objective(trial, stage, mass_sel):
             "input_vars": trial.suggest_categorical("input_vars", ["none", "some", "all"]),
             "regression_weight": trial.suggest_float("regression_weight", 0.1, 5.0, log=True),
             "log_mass": trial.suggest_categorical("log_mass", [True, False]),
+            "devices": 1,
         }
     
     return params

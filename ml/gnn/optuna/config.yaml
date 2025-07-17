@@ -1,9 +1,9 @@
-name: photon_jets_gnn_optuna_s1_t23
+name: photon_jets_gnn_optuna_s3_t15
 
 model:
   lrs_config:
     initial: 1e-07
-    max: 0.0018796361698563827
+    max: 0.0012515
     end: 1e-05
     pct_start: 0.01
     weight_decay: 1e-05
@@ -14,8 +14,8 @@ model:
       init_nets:
         - input_name: consts
           dense_config:
-            input_size: 9
-            output_size: &embed_dim 16
+            input_size: 18
+            output_size: &embed_dim 24
             hidden_layers: [128, 64]
             activation: &activation SiLU
 
@@ -26,11 +26,11 @@ model:
           num_layers: 3
           out_dim: &out_dim 64
           mha_config:
-            num_heads: 8
+            num_heads: 6
             attention: { class_path: salt.models.ScaledDotProductAttention }
           dense_config:
             activation: *activation
-            dropout: 0.1
+            dropout: 0.0612792
 
       pool_net:
         class_path: salt.models.GlobalAttentionPooling
@@ -54,14 +54,14 @@ model:
                   output_size: 2
                   hidden_layers: [128, 32]
                   activation: *activation
-                  dropout: 0.1
+                  dropout: 0.0612792
 
             - class_path: salt.models.RegressionTask
               init_args:
                 name: alp_mass_regression
                 input_name: jets
                 targets: particle_m
-                weight: 1.0
+                weight: 3.679723138651157
                 
                 loss: L1Loss
                 dense_config:
@@ -69,7 +69,7 @@ model:
                   output_size: 1
                   hidden_layers: [32, 32, 32]
                   activation: *activation
-                  dropout: 0.1
+                  dropout: 0.0612792
 
 data:
   variables:
@@ -79,7 +79,15 @@ data:
       - w_s3
       - f_side
       - f1
-      
+      - R_had1
+      - R_had
+      - f3
+      - R_eta
+      - w_eta2
+      - R_phi
+      - w_stot
+      - dE_s
+      - E_ratio
     consts:
       - cell_e
       - cell_x_sub_barycenter
@@ -91,11 +99,11 @@ data:
   norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_norm_dict.yaml
   class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_class_dict.yaml
 
-  batch_size: 128
+  batch_size: 64
   num_workers: 2
 
 trainer:
   max_epochs: 100
   accelerator: gpu
-  devices: 2
+  devices: 1
   precision: 32
