@@ -1,1 +1,0 @@
-This is the result of when I was working with the non smeared ALP data, and I wanted to compare the performance across the different architectures developed at the time. MSAL, MS3L, SSAL, SS3L.

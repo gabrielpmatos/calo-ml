@@ -8,6 +8,8 @@ import spconv.pytorch as spconv
 import gc
 from torch.utils.data import Dataset
 
+from torch.utils.data import DataLoader
+
 
 class SpConvDataset(Dataset):
     """
@@ -33,8 +35,10 @@ class SpConvDataset(Dataset):
         self.n_events = self.metadata["n_events"]
         self.spatial_shape = tuple(self.metadata["spatial_shape"])  # (3, 64, 64)
         self.max_chunks = max_chunks_in_memory
-        self.chunks = {}  # Cache for loaded chunks
-        self.chunk_usage = []  # Track usage for LRU cache
+        self.chunks = {}
+        # Cache for loaded chunks
+        self.chunk_usage = []
+        # Track usage for LRU cache
 
         # Total number of chunks
         self.n_chunks = len(self.metadata["chunk_files"])
@@ -58,7 +62,8 @@ class SpConvDataset(Dataset):
         # Use original chunk_size from metadata (should be consistent)
         estimated_chunk_size = self.metadata.get("chunk_size", 10000)
         if isinstance(estimated_chunk_size, str):
-            estimated_chunk_size = 10000  # fallback
+            estimated_chunk_size = 10000
+            # fallback
 
         current_idx = 0
         for chunk_idx in range(self.n_chunks):
@@ -279,7 +284,6 @@ def get_dataloader(dataset, batch_size, device, shuffle=True, num_workers=0):
     Returns:
         torch.utils.data.DataLoader configured for SpConv
     """
-    from torch.utils.data import DataLoader
 
     return DataLoader(
         dataset,
@@ -287,7 +291,7 @@ def get_dataloader(dataset, batch_size, device, shuffle=True, num_workers=0):
         shuffle=shuffle,
         collate_fn=make_spconv_collate_fn(device),
         num_workers=num_workers,
-        pin_memory=False,  # Always False - our collate_fn handles device placement
+        pin_memory=False,
         drop_last=False,
     )
 
@@ -296,7 +300,6 @@ if __name__ == "__main__":
     # Test dataset loading
     print("Testing SpConv dataset...")
 
-    # You'll need to update this path to your SpConv metadata
     TEST_PATH = "/eos/user/a/azamer/data/ALP_HDF5/spConv/preprocessed/test_data_spconv_metadata_spconv.json"
 
     if os.path.exists(TEST_PATH):
@@ -332,10 +335,10 @@ if __name__ == "__main__":
             print(f"  Labels shape: {labels.shape}")
             print(f"  Device: {spconv_tensor.features.device}")
 
-            print("✅ SpConv dataset test successful!")
+            print("SpConv dataset test successful!")
 
         except Exception as e:
-            print(f"❌ SpConv dataset test failed: {e}")
+            print(f"SpConv dataset test failed: {e}")
             import traceback
 
             traceback.print_exc()
