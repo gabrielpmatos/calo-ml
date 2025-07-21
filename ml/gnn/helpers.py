@@ -76,12 +76,23 @@ def write_salt_test(configs, data_test_file_, excluded = [""]):
 def get_model_name(config):
     return "_".join(config.split("_")[:-1]).removeprefix("logs/")
 
+def get_model_label(config):
+    if config=="logs/photon_jets_gnn_optuna_s3_t13_20250715-T111157":
+        return "Optimal Trial"
+        '''elif config=="logs/photon_jets_gnn_optuna_s2_t6_20250606-T110748":
+        return "Stage 2"
+        elif config=="logs/photon_jets_gnn_optuna_s1_t6_20250531-T182225":
+        return "Stage 1"'''
+    else:
+        return get_model_name(config).replace("photon_jets_gnn_", "")
+
 def plot_score(alps, gammas, config):
     print(f"Plotting score for {config}")
     fig, ax = plt.subplots()
     bins = np.linspace(0, 1, 50)
     colors = cm.Blues(np.linspace(0, 1, 11)[1:])
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
 
     for i, mass in enumerate(masses):
         if continuous_masses:
@@ -101,7 +112,7 @@ def plot_score(alps, gammas, config):
 
     ax.set(yscale="log", xlabel="GNN Score", ylabel="Normalized Entries")
     ax.grid()
-    plt.title(f"Classifier Score ({model_name})")
+    plt.title(f"Classifier Score ({model_label})")
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
     plt.savefig(f"{plot_dir}/{model_name}/score.png", bbox_inches = "tight")
     plt.savefig(f"{plot_dir}/{model_name}/score.pdf", bbox_inches = "tight")
@@ -113,6 +124,7 @@ def plot_roc_by_mass(alps, gammas, config):
     bins = np.linspace(0, 1, 50)
     colors = cm.Blues(np.linspace(0, 1, 11)[1:])
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     print(f"masses: {np.unique(alps[mass_varn])}")
     for i, mass in enumerate(masses):
         if continuous_masses:
@@ -130,12 +142,12 @@ def plot_roc_by_mass(alps, gammas, config):
         results = np.concatenate([by_mass, photons]) 
         fpr, tpr, thresholds = roc_curve(results["truth_label"], results[f"{model_name}_palp"])
         print(f"mass: {mass}, #events: {results.shape[0]}")
-        print_bkg_rej(0.80, fpr, tpr)
-        print_bkg_rej(0.95, fpr, tpr)
-        print_bkg_rej(0.90, fpr, tpr)
-        print_bkg_rej(0.95, fpr, tpr)
+        #print_bkg_rej(0.80, fpr, tpr)
+        #print_bkg_rej(0.95, fpr, tpr)
+        #print_bkg_rej(0.90, fpr, tpr)
+        #print_bkg_rej(0.95, fpr, tpr)
         print_bkg_rej(0.99, fpr, tpr)
-        print_bkg_rej(0.999, fpr, tpr) 
+        #print_bkg_rej(0.999, fpr, tpr) 
         roc_auc = auc(fpr, tpr)
         if continuous_masses:
             ax.plot(fpr, tpr, color=colors[i], label=f'$m_a = {masses[i]}-{masses[i+1]}$ GeV, AUC = {roc_auc:.3f}')
@@ -148,7 +160,7 @@ def plot_roc_by_mass(alps, gammas, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
-    plt.title(f"ROC Curve ({model_name})")
+    plt.title(f"ROC Curve ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.pdf")
     plt.savefig(f"{plot_dir}/{model_name}/roc_by_mass.png")
     plt.close()
@@ -158,6 +170,7 @@ def plot_sic(alps, gammas, config):
     print(f"Plotting overall SIC curve for {config}")
     fig, ax = plt.subplots()
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
 
     # Combine all signal (alps) and background (gammas)
     full_data = np.concatenate([alps, gammas])
@@ -178,7 +191,7 @@ def plot_sic(alps, gammas, config):
     ax.grid()
     ax.legend(loc="best")
 
-    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$"+f" ({model_name})")
+    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$"+f" ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/sic.pdf", bbox_inches="tight")
     plt.close()
 
@@ -189,6 +202,7 @@ def plot_sic_by_mass(alps, gammas, config):
     fig, ax = plt.subplots()
     colors = cm.Blues(np.linspace(0, 1, 11)[1:])
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
 
     for i, mass in enumerate(masses):
         if continuous_masses:
@@ -222,7 +236,7 @@ def plot_sic_by_mass(alps, gammas, config):
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
 
-    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$ by mass"+f" ({model_name})")
+    plt.title(r"SIC = $\epsilon_e/\sqrt{\epsilon_b}$ by mass"+f" ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/sic_by_mass.pdf", bbox_inches="tight")
     plt.close()
 
@@ -275,6 +289,7 @@ def plot_significance(alps, gammas, config, debug=False):
     print(f"Plotting overall significance curve for {config}")
     fig, ax = plt.subplots()
     model_name = get_model_name(config)
+    model_label = get_model_label(config)   
     
     # Combine signal and background into one dataset for ROC computation.
     full_data = np.concatenate([alps, gammas])
@@ -320,7 +335,7 @@ def plot_significance(alps, gammas, config, debug=False):
     ax.set(xlabel="Classifier Score Cut", ylabel="Significance Z")
     ax.grid()
     ax.legend(loc="best")
-    plt.title("Significance vs. Classifier Score Cut "+f"({model_name})")
+    plt.title("Significance vs. Classifier Score Cut "+f"({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/significance.pdf", bbox_inches="tight")
     plt.close()
 
@@ -341,6 +356,7 @@ def plot_significance_by_mass(alps, gammas, config):
     # Create a color map for the mass points
     colors = cm.Blues(np.linspace(0, 1, 11)[1:])
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     
     # Get relative uncertainty on background from config (default 50% relative uncertainty)
     rel_unc = 0.5
@@ -394,7 +410,7 @@ def plot_significance_by_mass(alps, gammas, config):
     ax.set_yscale("log")
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    plt.title("Significance vs. Classifier Score Cut by Mass "+f"({model_name})")
+    plt.title("Significance vs. Classifier Score Cut by Mass "+f"({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/significance_by_mass.pdf", bbox_inches="tight")
     ax.set_xlim(left=0.75)
 
@@ -418,6 +434,7 @@ def plot_roc(jets, config):
     fig, ax = plt.subplots()
     bins = np.linspace(0, 1, 50)
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
 
     fpr, tpr, thresholds = roc_curve(jets["truth_label"], jets[f"{model_name}_palp"])
     roc_auc = auc(fpr, tpr)
@@ -429,7 +446,7 @@ def plot_roc(jets, config):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
-    plt.title(f"ROC Curve ({model_name})")
+    plt.title(f"ROC Curve ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/roc.pdf")
     plt.close()
 
@@ -442,6 +459,7 @@ def plot_loss_acc(config):
     val_accuracy = []
 
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     os.makedirs(f"{plot_dir}/{model_name}", exist_ok=True)
     filename = f"{config}/performance_metric.json"
 
@@ -461,7 +479,7 @@ def plot_loss_acc(config):
     plt.plot(epochs, val_loss, label="Validation Loss")
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
-    plt.title("Train and Validation Loss vs. Epoch" + f" ({model_name})")
+    plt.title("Train and Validation Loss vs. Epoch" + f" ({model_label})")
     plt.legend()
     plt.grid(True)
     plt.savefig(f"{plot_dir}/{model_name}/loss.pdf")
@@ -473,7 +491,7 @@ def plot_loss_acc(config):
     plt.plot(epochs, val_accuracy, label="Validation Accuracy")
     plt.xlabel("Epoch")
     plt.ylabel("Accuracy")
-    plt.title("Train and Validation Accuracy vs. Epoch" + f" ({model_name})")
+    plt.title("Train and Validation Accuracy vs. Epoch" + f" ({model_label})")
     plt.legend()
     plt.grid(True)
     plt.savefig(f"{plot_dir}/{model_name}/acc.pdf")
@@ -518,6 +536,7 @@ def fit_gaussian(x_data, y_data, p0_initial=None):
 
 def plot_mass_variation(alps, gammas, config, palp_cut=0.8):
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     fig, ax = plt.subplots()
     bins = np.linspace(-1, 1, 50)
 
@@ -536,7 +555,7 @@ def plot_mass_variation(alps, gammas, config, palp_cut=0.8):
     ax.set(yscale="linear", xlabel="$m_{a, Reco} - m_{a, Truth}$", ylabel="Normalized Entries")
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    plt.title(f"Mass Variation, palp>{palp_cut} ({model_name})")
+    plt.title(f"Mass Variation, palp>{palp_cut} ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_variation.pdf", bbox_inches = "tight")
 
 def truncated_gaussian(x, amplitude, mean, stddev, lower_bound=-1, upper_bound=1):
@@ -618,6 +637,7 @@ def plot_mass_variation_truncated(alps, gammas, config, palp_cut=0.8, truncation
     Modified plotting function with truncated Gaussian fit
     """
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     fig, ax = plt.subplots()
     bins = np.linspace(-1, 1, 50)
 
@@ -669,7 +689,7 @@ def plot_mass_variation_truncated(alps, gammas, config, palp_cut=0.8, truncation
     )
     ax.grid()
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    plt.title(f"Mass Variation, palp>{palp_cut} ({model_name})")
+    plt.title(f"Mass Variation, palp>{palp_cut} ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_variation_truncated.pdf", bbox_inches="tight")
     
     return params, covariance
@@ -690,6 +710,7 @@ def fit_quadrature(x_data, y_data):
 
 def plot_mean_resolution(alps, config, palp_cut=0.8):
     model_name = get_model_name(config)
+    model_label = get_model_label(config)
     #mass_slices = np.arange(0.01, 2.51, 0.1)
     mass_slices = np.array(masses)
     bins = np.linspace(-1, 1, 50)
@@ -730,7 +751,7 @@ def plot_mean_resolution(alps, config, palp_cut=0.8):
         ax.legend()
         ax.set(xlabel="$\Delta(m_{a, Reco}, m_{a, Truth})$", ylabel="Entries")
 
-        plt.title(f"Mass Resolution Fit ({model_name}) {round(low_m,2)} - {round(high_m,2)} GeV")
+        plt.title(f"Mass Resolution Fit ({model_label}) {round(low_m,2)} - {round(high_m,2)} GeV")
         plt.savefig(f"{plot_dir}/{model_name}/mass_res_fit_{round(low_m,2)}_{round(high_m,2)}".replace(".", "p") + ".png")
         plt.close()
 
@@ -768,8 +789,7 @@ def plot_mean_resolution(alps, config, palp_cut=0.8):
     ax.grid()
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{mass} / m_{a}$ ", yscale="linear", xscale="linear")
     ax.legend()
-    plt.tight_layout()
-    plt.title("Mass Resolution / $m_{a}$" +f", palp>{palp_cut} ({model_name})")
+    plt.title("Mass Resolution / $m_{a}$" +f", palp>{palp_cut} ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_resolution_mtruth.png")
     plt.close()
 
@@ -803,8 +823,7 @@ def plot_mean_resolution(alps, config, palp_cut=0.8):
 
     ax.grid()
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel="$\sigma_{m}$ [GeV]", ylim=(0, 0.2))
-    plt.tight_layout()
-    plt.title("Mass Resolution" + f", palp>{palp_cut} ({model_name})")
+    plt.title("Mass Resolution" + f", palp>{palp_cut} ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/mass_resolution.png")
     plt.close()
 
@@ -827,17 +846,17 @@ def plot_mean_resolution(alps, config, palp_cut=0.8):
 
     ax.grid()
     ax.set(xlabel="$m_{a}$ [GeV]", ylabel=r"$\mu_{m}$", yscale="linear", ylim=(-0.2, 0.2))
-    plt.tight_layout()
-    plt.title(f"Mean Mass, palp>{palp_cut} ({model_name})")
+    plt.title(f"Mean Mass, palp>{palp_cut} ({model_label})")
     plt.savefig(f"{plot_dir}/{model_name}/mean.png")
 
     return params, covariance
 
-def overlay_rocs(configs, labels):
+def overlay_rocs(configs):
     colors = ["r", "b", "g", "c", "m", "y", "k"]
     fig, ax = plt.subplots()
-    for i, (config, label) in enumerate(zip(configs, labels)):
+    for i, config in enumerate(configs):
         model_name = get_model_name(config)
+        model_label = get_model_label(config)
         h5_names = glob.glob(f"{config}/ckpts/*.h5")
         if len(h5_names) != 1:
             print(f"Problem with h5s in {config}: h5 names = {h5_names}")
@@ -852,7 +871,7 @@ def overlay_rocs(configs, labels):
 
         fpr, tpr, thresholds = roc_curve(jets["truth_label"], jets[f"{model_name}_palp"])
         roc_auc = auc(fpr, tpr)
-        ax.plot(fpr, tpr, color=colors[i], label=f'{label} (AUC = {roc_auc:.3f})', alpha=0.6, linewidth=1)
+        ax.plot(fpr, tpr, color=colors[i], label=f'{model_label} (AUC = {roc_auc:.3f})', alpha=0.6, linewidth=1)
 
     ax.plot([0, 1], [0, 1], color='black', linestyle='--')
     ax.set(xlim=[0.0, 1.0], ylim=[0.0, 1.05], 
@@ -860,7 +879,7 @@ def overlay_rocs(configs, labels):
         title="Receiver Operating Characteristic (ROC) Curve")
     ax.legend(loc="lower right")
     ax.grid()
-    plt.title(f"ROC Curve ({model_name})")
+    plt.title(f"ROC Curves Overlayed")
     plt.savefig(f"{plot_dir}/rocs_overlayed.png")
     plt.close()
 
@@ -908,19 +927,14 @@ if __name__ == "__main__":
 
     mass_varn = "particle_m"
     
-    #configs += glob.glob("logs/photon_jets_gnn_new_20250428-T144305") 
-    configs += ["logs/photon_jets_gnn_optuna_s1_t6_20250531-T182225"]
-    configs += ["logs/photon_jets_gnn_optuna_s2_t6_20250606-T110748"]
+    #configs += ["logs/photon_jets_gnn_optuna_s1_t6_20250531-T182225"]
+    #configs += ["logs/photon_jets_gnn_optuna_s2_t6_20250606-T110748"]
     configs += ["logs/photon_jets_gnn_optuna_s3_t13_20250715-T111157"]
-    #configs += ["logs/photon_jets_gnn_log_20250529-T162021"]
-    #configs += ["logs/photon_jets_gnn_lin_20250529-T110514"]
-    masses = [0.01, 0.05, 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
+    masses = [0., 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
     data_test_file = f"{project_directory}/samples/hdf5/{sample_name}_TEST.h5"
 
-    labels = ["Stage 1", "Stage 2", "Stage 3"]
-
-    overlay_rocs(configs,labels)
+    #overlay_rocs(configs)
     if args.write_configs:
         write_configs()
     if args.plot_training_metrics:
