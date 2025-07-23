@@ -76,11 +76,8 @@ def preprocess_dataset(
         if verbose:
             print("Calculating coordinate ranges...")
 
-        x_min, x_max, y_min, y_max = calculate_coordinate_ranges(h5_file, n_events, batch_size, normalization, verbose)
 
-        # Create bins once
-        x_bins = np.linspace(x_min, x_max, grid_size + 1)
-        y_bins = np.linspace(y_min, y_max, grid_size + 1)
+
 
         # Process events in batches, saving in chunks
         process_start_time = time.time()
@@ -118,7 +115,7 @@ def preprocess_dataset(
 
                     # Create SpConv 2D format data
                     features, indices, num_points = create_spconv_2d_data(
-                        x, y, e, layer, x_bins, y_bins, grid_size, n_layers
+                        x, y, e, layer, grid_size, n_layers
                     )
 
                     current_chunk_features.append(features)
@@ -213,13 +210,9 @@ def preprocess_dataset(
             "n_events": n_events,
             "n_chunks": chunk_idx,
             "chunk_size": chunk_size,
-            "x_min": float(x_min),
-            "x_max": float(x_max),
-            "y_min": float(y_min),
-            "y_max": float(y_max),
             "normalization": normalization,
             "grid_size": grid_size,
-            "spatial_shape": [grid_size, grid_size],
+            "spatial_shape": [144, 64],
             "n_channels": n_layers,
             "format": "spconv_2d",
             "chunk_files": [f"{base_name}_chunk{i}_spconv.pt" for i in range(chunk_idx)],
@@ -250,92 +243,13 @@ def preprocess_dataset(
         }
 
 
-def calculate_coordinate_ranges(h5file, n_events, batch_size, normalization, verbose=True):
-    """Calculate global x, y coordinate ranges from the dataset"""
-    consts = h5file["consts"]
-    n_batches = (n_events + batch_size - 1) // batch_size
 
-    x_min, x_max = float("inf"), float("-inf")
-    y_min, y_max = float("inf"), float("-inf")
-
-    batch_times = []
-
-    for batch_idx in range(n_batches):
-        batch_start_time = time.time()
-
-        start_idx = batch_idx * batch_size
-        end_idx = min((batch_idx + 1) * batch_size, n_events)
-
-        # Get batch of events
-        batch_consts = consts[start_idx:end_idx]
-
-        for event_idx in range(len(batch_consts)):
-            # Get energy values based on normalization
-            if normalization == "cluster":
-                e_values = batch_consts[event_idx]["cell_e_div_cluster_e"]
-            elif normalization == "max_cell":
-                e_values = batch_consts[event_idx]["cell_e_div_max_e_cell_e"]
-            else:  # default to raw
-                e_values = batch_consts[event_idx]["cell_e"]
-
-            # Get coordinates
-            x_values = batch_consts[event_idx]["cell_x_sub_barycenter"]
-            y_values = batch_consts[event_idx]["cell_y_sub_barycenter"]
-
-            # Identify cells with non-zero energy
-            valid_mask = e_values > 0
-
-            # Update coordinate ranges
-            x_valid = x_values[valid_mask]
-            y_valid = y_values[valid_mask]
-
-            if len(x_valid) > 0:
-                x_min = min(x_min, np.min(x_valid))
-                x_max = max(x_max, np.max(x_valid))
-
-            if len(y_valid) > 0:
-                y_min = min(y_min, np.min(y_valid))
-                y_max = max(y_max, np.max(y_valid))
-
-        # Calculate timing and ETA for coordinate range calculation
-        batch_end_time = time.time()
-        batch_duration = batch_end_time - batch_start_time
-        batch_times.append(batch_duration)
-
-        # Progress update with ETA
-        if verbose and (batch_idx + 1) % 10 == 0 and batch_idx > 0:
-            recent_times = batch_times[-10:]
-            avg_time_per_batch = sum(recent_times) / len(recent_times)
-            remaining_batches = n_batches - (batch_idx + 1)
-            eta_seconds = avg_time_per_batch * remaining_batches
-
-            eta_hours, remainder = divmod(eta_seconds, 3600)
-            eta_minutes, eta_seconds = divmod(remainder, 60)
-            eta_str = f"{int(eta_hours):02d}:{int(eta_minutes):02d}:{int(eta_seconds):02d}"
-
-            progress_pct = ((batch_idx + 1) / n_batches) * 100
-
-            print(
-                f"  Processed {batch_idx+1}/{n_batches} batches for coordinate ranges "
-                f"({progress_pct:.1f}%) | ETA: {eta_str}"
-            )
-
-    if verbose:
-        print(f"Coordinate ranges: x=[{x_min:.2f}, {x_max:.2f}], y=[{y_min:.2f}, {y_max:.2f}]")
-
-    return x_min, x_max, y_min, y_max
-
-
-def create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers=3):
+def create_spconv_2d_data(x, y, e, layer, grid_size=None, n_layers=3):
     """
-    Create SpConv 2D format data with layers as channels
-
-    Returns:
-        features: [N, n_layers] tensor where N is number of unique spatial locations
-        indices: [N, 2] tensor with [x, y] coordinates
-        num_points: number of unique spatial locations
+    Create SpConv 2D format data using native detector coordinates
+    No cropping - use full detector dimensions
     """
-    # Filter cells with non-zero energy
+    # Filter cells with non-zero energy (existing code)
     valid = e > 0
     x_valid = x[valid]
     y_valid = y[valid]
@@ -343,44 +257,41 @@ def create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers=3)
     l_valid = layer[valid].astype(int)
 
     if len(e_valid) == 0:
-        # No valid cells
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
 
-    # Digitize coordinates
-    x_idx = np.clip(np.digitize(x_valid, x_bins) - 1, 0, grid_size - 1)
-    y_idx = np.clip(np.digitize(y_valid, y_bins) - 1, 0, grid_size - 1)
-
-    # Only use first n_layers (3 for SS3L)
+    # Use native coordinates directly - no cropping at all
+    x_idx = x_valid.astype(int)
+    y_idx = y_valid.astype(int)
+    
+    # Just clip to ensure valid coordinates
+    x_idx = np.clip(x_idx, 0, 143)  # Layer 1 max
+    y_idx = np.clip(y_idx, 0, 63)   # Layer 2 max (covers Layer 3's 0-31 range)
+    
+    # Only use first n_layers
     l_idx = np.clip(l_valid - 1, 0, n_layers - 1)
 
-    # Create a dictionary to accumulate energy values at each spatial location
+    # Rest of existing spatial aggregation logic unchanged
     spatial_dict = {}
-
     for i in range(len(e_valid)):
-        # Skip if layer is beyond n_layers
         if l_valid[i] > n_layers:
             continue
-
+            
         spatial_key = (x_idx[i], y_idx[i])
-
+        
         if spatial_key not in spatial_dict:
-            # Initialize with zeros for all layers
             spatial_dict[spatial_key] = np.zeros(n_layers, dtype=np.float32)
-
-        # Add energy to the appropriate layer channel
+        
         spatial_dict[spatial_key][l_idx[i]] += e_valid[i]
 
-    # Convert dictionary to tensors
+    # Convert to tensors (existing code)
     num_points = len(spatial_dict)
-
     if num_points == 0:
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
 
-    # Create feature and index tensors
     features = torch.zeros((num_points, n_layers), dtype=torch.float32)
     indices = torch.zeros((num_points, 2), dtype=torch.int32)
 
@@ -390,7 +301,6 @@ def create_spconv_2d_data(x, y, e, layer, x_bins, y_bins, grid_size, n_layers=3)
         features[i, :] = torch.from_numpy(layer_energies)
 
     return features, indices, num_points
-
 
 def main():
     parser = argparse.ArgumentParser(description="Preprocess HDF5 datasets for SpConv 2D format")
