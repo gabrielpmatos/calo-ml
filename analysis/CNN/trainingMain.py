@@ -451,7 +451,9 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=1e-5)
     parser.add_argument("--job-id", type=str, default="default", 
                    help="Unique job identifier")
-
+    parser.add_argument("--dataset", type=str,
+                        default = "multiTask",
+                   help="preprocessed directory to use, default is multiTask")
     args = parser.parse_args()
     output_dir = f"output/{args.model}_{args.job_id}"
     os.makedirs(output_dir, exist_ok=True)
@@ -472,7 +474,7 @@ def main():
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")
     if args.model == "SpConv_SS3L":
-        model = create_model(args.model, input_shape=(3, grid_size, grid_size))  # Only 3 layers
+        model = create_model(args.model, input_shape=(3, 144, 64))  # Only 3 layers
     else:
         model = create_model(args.model, input_shape=(6, grid_size, grid_size))
 
@@ -519,7 +521,7 @@ def main():
 
     if args.model == "SpConv_SS3L":
         # Use SpConv dataset and loader
-        SPCONV_PATH = MAIN_PATH + "/multiTask"
+        SPCONV_PATH = MAIN_PATH + "/" +args.dataset
         TRAIN_PATH = SPCONV_PATH + "/preprocessed/train_data_metadata_spconv.json"
         TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
         VAL_PATH = SPCONV_PATH + "/preprocessed/val_data_metadata_spconv.json"
