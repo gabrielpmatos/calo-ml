@@ -43,10 +43,8 @@ def preprocess_dataset(
     output_dir = os.path.dirname(output_pt_path)
     os.makedirs(output_dir, exist_ok=True)
 
-    # Extract base name for chunk files
     base_name = os.path.splitext(os.path.basename(output_pt_path))[0]
 
-    # Open HDF5 file
     with h5py.File(input_h5_path, "r") as h5_file:
         n_events = len(h5_file["jets"])
 
@@ -77,8 +75,6 @@ def preprocess_dataset(
             print("Calculating coordinate ranges...")
 
 
-
-
         # Process events in batches, saving in chunks
         process_start_time = time.time()
         batch_times = []
@@ -99,29 +95,9 @@ def preprocess_dataset(
                 consts_batch = h5_file["consts"][batch_start:batch_end]
 
                 # Process each event
-                for i in range(len(consts_batch)):
-                    # Get cell coordinates and values
-                    x = consts_batch[i]["cell_x"]
-                    y = consts_batch[i]["cell_y"]
-                    layer = consts_batch[i]["cell_l"]
-
-                    # Get energy values based on normalization
-                    if normalization == "cluster":
-                        e = consts_batch[i]["cell_e_div_cluster_e"]
-                    elif normalization == "max_cell":
-                        e = consts_batch[i]["cell_e_div_max_e_cell_e"]
-                    else:  # default to raw
-                        e = consts_batch[i]["cell_e"]
-
-                    # Create SpConv 2D format data
-                    features, indices, num_points = create_spconv_2d_data(
-                        x, y, e, layer, grid_size, n_layers
-                    )
-
-                    current_chunk_features.append(features)
-                    current_chunk_indices.append(indices)
-                    current_chunk_point_counts.append(num_points)
-                    current_chunk_masses.append(masses[batch_start + i])
+                event_processing(normalization, grid_size, n_layers, masses, 
+                                 current_chunk_features, current_chunk_indices, current_chunk_masses,
+                                 current_chunk_point_counts, batch_start, consts_batch)
 
                 # Add labels for this batch
                 current_chunk_labels.extend(labels[batch_start:batch_end])
@@ -131,67 +107,16 @@ def preprocess_dataset(
                     chunk_file = f"{output_dir}/{base_name}_chunk{chunk_idx}_spconv.pt"
                     if verbose:
                         print(f"  Saving chunk {chunk_idx} with {len(current_chunk_features)} events to {chunk_file}")
-
-                    # Calculate chunk statistics
-                    total_points = sum(current_chunk_point_counts)
-                    empty_events = sum(1 for pc in current_chunk_point_counts if pc == 0)
-
-                    # Convert labels to tensor
-                    labels_tensor = torch.tensor(current_chunk_labels, dtype=torch.float32)
-
-                    # Save SpConv chunk
-                    torch.save(
-                        {
-                            "features": current_chunk_features,  # List of [N_i, n_layers] tensors
-                            "indices": current_chunk_indices,  # List of [N_i, 2] tensors
-                            "labels": labels_tensor,
-                            "point_counts": current_chunk_point_counts,
-                            "masses": torch.tensor(current_chunk_masses, dtype=torch.float32),
-                            "spatial_shape": (grid_size, grid_size),
-                            "n_channels": n_layers,
-                            "n_events": len(current_chunk_features),
-                            "total_points": total_points,
-                            "empty_events": empty_events,
-                            "chunk_idx": chunk_idx,
-                            "normalization": normalization,
-                            "grid_size": grid_size,
-                            "format": "spconv_2d",
-                        },
-                        chunk_file,
-                    )
-
-                    # Clear chunk data to free memory
-                    current_chunk_features = []
-                    current_chunk_indices = []
-                    current_chunk_labels = []
-                    current_chunk_point_counts = []
-                    current_chunk_masses = []
-                    chunk_idx += 1
+                        chunk_idx = save_chunk(normalization, grid_size, n_layers, current_chunk_features, 
+                                                current_chunk_indices,current_chunk_labels, current_chunk_masses, 
+                                                current_chunk_point_counts, chunk_file,chunk_idx)
+                
 
                 # Calculate timing and ETA
                 batch_end_time = time.time()
                 batch_duration = batch_end_time - batch_start_time
-                batch_times.append(batch_duration)
-
-                # Progress updates
-                if verbose and (batch_idx % 10 == 0 or batch_idx == 0) and batch_idx > 0:
-                    recent_times = batch_times[-50:]
-                    avg_time_per_batch = sum(recent_times) / len(recent_times)
-                    remaining_batches = (n_events - batch_end) // batch_size + 1
-                    eta_seconds = avg_time_per_batch * remaining_batches
-
-                    eta_hours, remainder = divmod(eta_seconds, 3600)
-                    eta_minutes, eta_seconds = divmod(remainder, 60)
-                    eta_str = f"{int(eta_hours):02d}:{int(eta_minutes):02d}:{int(eta_seconds):02d}"
-
-                    progress_pct = (batch_end / n_events) * 100
-
-                    print(
-                        f"  Processing events {batch_start} to {batch_end} of {n_events} "
-                        f"({progress_pct:.1f}%) | "
-                        f"Batch time: {batch_duration:.3f}s | "
-                        f"ETA: {eta_str}"
-                    )
+                timeUpdates(batch_size, verbose, n_events, batch_times, batch_idx, 
+                            batch_duration,batch_start, batch_end)
 
             except Exception as e:
                 print(f"Error processing batch {batch_idx} (events {batch_start}-{batch_end}): {e}")
@@ -201,28 +126,14 @@ def preprocess_dataset(
         process_time = time.time() - process_start_time
 
         # Create metadata file with chunk information
-        metadata_file = f"{output_dir}/{base_name}_metadata_spconv.json"
-        metadata = {
-            "n_events": n_events,
-            "n_chunks": chunk_idx,
-            "chunk_size": chunk_size,
-            "normalization": normalization,
-            "grid_size": grid_size,
-            "spatial_shape": [144, 64],
-            "n_channels": n_layers,
-            "format": "spconv_2d",
-            "chunk_files": [f"{base_name}_chunk{i}_spconv.pt" for i in range(chunk_idx)],
-        }
-
-        with open(metadata_file, "w") as f:
-            json.dump(metadata, f, indent=2)
+        metadata_file = save_metadata(normalization, grid_size, chunk_size, n_layers, 
+                                      output_dir, base_name, n_events, chunk_idx)
 
         total_time = time.time() - start_time
-
         # Format total time
         total_hours, remainder = divmod(total_time, 3600)
         total_minutes, total_seconds = divmod(remainder, 60)
-        total_time_str = f"{int(total_hours):02d}:{int(total_minutes):02d}:{int(total_seconds):02d}"
+        total_time_str = f"{int(total_hours):02d}:{int(total_minutes):02d}: {int(total_seconds):02d}"
 
         if verbose:
             print(f"Processed {n_events} events into {chunk_idx} chunks")
@@ -238,6 +149,150 @@ def preprocess_dataset(
             "metadata_file": metadata_file,
         }
 
+def save_metadata(normalization, grid_size, chunk_size, n_layers, output_dir, base_name, n_events,n_chunks):
+    """this method is designed to make the metadata file 
+    for the batches of tensors. It holds relevant information
+    as to the construction of the tensors, so that training later 
+    has all the information it needs to feed them through the model
+    while understanding the behavior of the features.
+
+    Args:
+        normalization (String): the energy normalization used
+        grid_size (int): when binning the data, this is the size of the grid
+        2D grid
+        chunk_size (int): this is the number of events per chunk
+        n_layers (int): the number of layers desired to be saved from [0,n_layers]
+        output_dir (String): the output directory where the metadata file will be saved
+        base_name (string): the name associated with all the batches of tensors for a
+        given metadata file
+        n_events (int): the number of events
+        n_chunks (_type_): the number of chunks that were created
+
+    Returns:
+        _type_: _description_
+    """
+
+    metadata_file = f"{output_dir}/{base_name}_metadata_spconv.json"
+    metadata = {
+            "n_events": n_events,
+            "n_chunks": n_chunks,
+            "chunk_size": chunk_size,
+            "normalization": normalization,
+            "grid_size": grid_size,
+            "spatial_shape": [144, 64],
+            "n_channels": n_layers,
+            "format": "spconv_2d",
+            "chunk_files": [f"{base_name}_chunk{i}_spconv.pt" for i in range(n_chunks)],
+        }
+
+    with open(metadata_file, "w") as f:
+        json.dump(metadata, f, indent=2)
+    return metadata_file
+
+def timeUpdates(batch_size, verbose, n_events, batch_times, 
+                batch_idx, batch_duration,batch_start,batch_end):
+    """this method is responsible for reporting back the time taken to process a given batch.
+
+    Args:
+        batch_size (int): the size of the batch being processed
+        
+        verbose (boolean): Determines whether or not to print the progress updates
+        n_events (int): the number of particle events
+        batch_times (float): the time taken to process each batch
+        batch_idx (int): the current batch inde
+        batch_duration (float): the time taken to process the batch
+        batch_start (int): the batch started on
+        
+        batch_end (int): the batch ended on
+    """
+    
+    batch_times.append(batch_duration)
+
+                # Progress updates
+    if verbose and (batch_idx % 10 == 0 or batch_idx == 0) and batch_idx > 0:
+        recent_times = batch_times[-50:]
+        avg_time_per_batch = sum(recent_times) / len(recent_times)
+        remaining_batches = (n_events - batch_end) // batch_size + 1
+        eta_seconds = avg_time_per_batch * remaining_batches
+
+        eta_hours, remainder = divmod(eta_seconds, 3600)
+        eta_minutes, eta_seconds = divmod(remainder, 60)
+        eta_str = f"{int(eta_hours):02d}:{int(eta_minutes):02d}:{int(eta_seconds):02d}"
+
+        progress_pct = (batch_end / n_events) * 100
+
+        if verbose:
+            print(
+                f"  Processing events {batch_start} to {batch_end} of {n_events} "
+                f"({progress_pct:.1f}%) | "
+                f"Batch time: {batch_duration:.3f}s | "
+                f"ETA: {eta_str}"
+            )
+
+def save_chunk(normalization, grid_size, n_layers, current_chunk_features, 
+               current_chunk_indices,current_chunk_labels, current_chunk_masses, 
+               current_chunk_point_counts, chunk_file,chunk_idx ):
+        
+    total_points = sum(current_chunk_point_counts)
+    empty_events = sum(1 for pc in current_chunk_point_counts if pc == 0)
+
+    labels_tensor = torch.tensor(current_chunk_labels, dtype=torch.float32)
+
+    torch.save(
+        {
+            "features": current_chunk_features,  # List of [N_i, n_layers] tensors
+            "indices": current_chunk_indices,  # List of [N_i, 2] tensors
+            "labels": labels_tensor,
+            "point_counts": current_chunk_point_counts,
+            "masses": torch.tensor(current_chunk_masses, dtype=torch.float32),
+            "spatial_shape": (grid_size, grid_size),
+            "n_channels": n_layers,
+            "n_events": len(current_chunk_features),
+            "total_points": total_points,
+            "empty_events": empty_events,
+            "chunk_idx": chunk_idx,
+            "normalization": normalization,
+            "grid_size": grid_size,
+            "format": "spconv_2d",
+        },
+        chunk_file,
+    )
+
+                # Clear chunk data to free memory
+    current_chunk_features = []
+    current_chunk_indices = []
+    current_chunk_labels = []
+    current_chunk_point_counts = []
+    current_chunk_masses = []
+    chunk_idx += 1
+    return chunk_idx
+
+def event_processing(normalization, grid_size, n_layers, masses, current_chunk_features,
+                      current_chunk_indices, current_chunk_masses, current_chunk_point_counts, 
+                      batch_start, consts_batch):
+    for i in range(len(consts_batch)):
+                    # Get cell coordinates and values
+        x = consts_batch[i]["cell_x"]
+        y = consts_batch[i]["cell_y"]
+        layer = consts_batch[i]["cell_l"]
+
+                    # Get energy values based on normalization
+        if normalization == "cluster":
+            e = consts_batch[i]["cell_e_div_cluster_e"]
+        elif normalization == "max_cell":
+            e = consts_batch[i]["cell_e_div_max_e_cell_e"]
+        else:  
+            e = consts_batch[i]["cell_e"]
+
+        features, indices, num_points = create_spconv_2d_data(
+                        x, y, e, layer, grid_size, n_layers
+                    )
+
+        current_chunk_features.append(features)
+        current_chunk_indices.append(indices)
+        current_chunk_point_counts.append(num_points)
+        current_chunk_masses.append(masses[batch_start + i])
+
 
 
 def create_spconv_2d_data(x, y, e, layer, grid_size=None, n_layers=3):
@@ -245,43 +300,50 @@ def create_spconv_2d_data(x, y, e, layer, grid_size=None, n_layers=3):
     Create SpConv 2D format data using native detector coordinates
     No cropping - use full detector dimensions
     """
-    # Filter cells with non-zero energy (existing code)
+    # data cleaning
     valid = e > 0
     x_valid = x[valid]
     y_valid = y[valid]
     e_valid = e[valid]
     l_valid = layer[valid].astype(int)
 
+    # safety check for empty data
     if len(e_valid) == 0:
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
 
-    # Use native coordinates directly - no cropping at all
+    # dropping in the raw coordinates with a safety check, 
+    # and selecting the desired layers
     x_idx = x_valid.astype(int)
     y_idx = y_valid.astype(int)
+    x_idx = np.clip(x_idx, 0, 143) 
+    y_idx = np.clip(y_idx, 0, 63)   
     
-    # Just clip to ensure valid coordinates
-    x_idx = np.clip(x_idx, 0, 143)  # Layer 1 max
-    y_idx = np.clip(y_idx, 0, 63)   # Layer 2 max (covers Layer 3's 0-31 range)
     
-    # Only use first n_layers
     l_idx = np.clip(l_valid - 1, 0, n_layers - 1)
 
-    # Rest of existing spatial aggregation logic unchanged
+    
+    return  tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx)
+
+def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
+    # Here I'm following the sparse tensor format, where
+    # each spatial key at a given layer, has an energy
+    # (x,y) -> Layer 1 = e_1
+    #       -> Layer 2 = e_2
+    #       -> Layer 3 = e_3
     spatial_dict = {}
     for i in range(len(e_valid)):
+        # looping through all the cells with energy deposits
         if l_valid[i] > n_layers:
             continue
-            
         spatial_key = (x_idx[i], y_idx[i])
-        
         if spatial_key not in spatial_dict:
             spatial_dict[spatial_key] = np.zeros(n_layers, dtype=np.float32)
         
         spatial_dict[spatial_key][l_idx[i]] += e_valid[i]
 
-    # Convert to tensors (existing code)
+    
     num_points = len(spatial_dict)
     if num_points == 0:
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
@@ -295,8 +357,8 @@ def create_spconv_2d_data(x, y, e, layer, grid_size=None, n_layers=3):
         indices[i, 0] = x_pos
         indices[i, 1] = y_pos
         features[i, :] = torch.from_numpy(layer_energies)
+    return num_points,features,indices
 
-    return features, indices, num_points
 
 def main():
     parser = argparse.ArgumentParser(description="Preprocess HDF5 datasets for SpConv 2D format")
