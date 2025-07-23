@@ -101,8 +101,8 @@ def preprocess_dataset(
                 # Process each event
                 for i in range(len(consts_batch)):
                     # Get cell coordinates and values
-                    x = consts_batch[i]["cell_x_sub_barycenter"]
-                    y = consts_batch[i]["cell_y_sub_barycenter"]
+                    x = consts_batch[i]["cell_x"]
+                    y = consts_batch[i]["cell_y"]
                     layer = consts_batch[i]["cell_l"]
 
                     # Get energy values based on normalization
@@ -153,10 +153,6 @@ def preprocess_dataset(
                             "total_points": total_points,
                             "empty_events": empty_events,
                             "chunk_idx": chunk_idx,
-                            "x_min": x_min,
-                            "x_max": x_max,
-                            "y_min": y_min,
-                            "y_max": y_max,
                             "normalization": normalization,
                             "grid_size": grid_size,
                             "format": "spconv_2d",
