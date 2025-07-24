@@ -449,13 +449,15 @@ def main():
         help="Optimizer to use for training (default: Adam)",
     )
     parser.add_argument("--weight-decay", type=float, default=1e-5)
-    parser.add_argument("--job-id", type=str, default="default", 
+    parser.add_argument("--job-id", type=str, default="", 
                    help="Unique job identifier")
     parser.add_argument("--dataset", type=str,
                         default = "multiTask",
                    help="preprocessed directory to use, default is multiTask")
     args = parser.parse_args()
-    output_dir = f"output/{args.model}_{args.job_id}"
+    output_dir = f"output/{args.model}"
+    if(args.job_id!=""):
+        output_dir += f"_{args.job_id}"
     os.makedirs(output_dir, exist_ok=True)
     if not args.model_path:
         args.model_path = f"{output_dir}/final_model.pth"

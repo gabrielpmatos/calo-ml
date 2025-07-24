@@ -52,7 +52,7 @@ MODEL_CONFIGS = {
 def load_model(config, device):
     """Load model with specified architecture and weights"""
     grid_size = 64
-    model = config["model_class"](input_shape=(3, grid_size, grid_size))
+    model = config["model_class"](input_shape=(3, 144, grid_size))
     model.load_state_dict(torch.load(config["path"], map_location=device))
     model.to(device)
     model.eval()

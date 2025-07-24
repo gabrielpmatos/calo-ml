@@ -229,43 +229,6 @@ def timeUpdates(batch_size, verbose, n_events, batch_times,
                 f"ETA: {eta_str}"
             )
 
-def save_chunk(normalization, grid_size, n_layers, current_chunk_features, 
-               current_chunk_indices,current_chunk_labels, current_chunk_masses, 
-               current_chunk_point_counts, chunk_file,chunk_idx ):
-        
-    total_points = sum(current_chunk_point_counts)
-    empty_events = sum(1 for pc in current_chunk_point_counts if pc == 0)
-
-    labels_tensor = torch.tensor(current_chunk_labels, dtype=torch.float32)
-
-    torch.save(
-        {
-            "features": current_chunk_features,  # List of [N_i, n_layers] tensors
-            "indices": current_chunk_indices,  # List of [N_i, 2] tensors
-            "labels": labels_tensor,
-            "point_counts": current_chunk_point_counts,
-            "masses": torch.tensor(current_chunk_masses, dtype=torch.float32),
-            "spatial_shape": (grid_size, grid_size),
-            "n_channels": n_layers,
-            "n_events": len(current_chunk_features),
-            "total_points": total_points,
-            "empty_events": empty_events,
-            "chunk_idx": chunk_idx,
-            "normalization": normalization,
-            "grid_size": grid_size,
-            "format": "spconv_2d",
-        },
-        chunk_file,
-    )
-
-                # Clear chunk data to free memory
-    current_chunk_features = []
-    current_chunk_indices = []
-    current_chunk_labels = []
-    current_chunk_point_counts = []
-    current_chunk_masses = []
-    chunk_idx += 1
-    return chunk_idx
 
 def event_processing(normalization, grid_size, n_layers, masses, current_chunk_features,
                       current_chunk_indices, current_chunk_masses, current_chunk_point_counts, 
@@ -295,38 +258,13 @@ def event_processing(normalization, grid_size, n_layers, masses, current_chunk_f
 
 
 
-def create_spconv_2d_data(x, y, e, layer, grid_size=None, n_layers=3):
-    """
-    Create SpConv 2D format data using native detector coordinates
-    No cropping - use full detector dimensions
-    """
-    # data cleaning
-    valid = e > 0
-    x_valid = x[valid]
-    y_valid = y[valid]
-    e_valid = e[valid]
-    l_valid = layer[valid].astype(int)
 
-    # safety check for empty data
-    if len(e_valid) == 0:
-        empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
-        empty_indices = torch.zeros((0, 2), dtype=torch.int32)
-        return empty_features, empty_indices, 0
-
-    # dropping in the raw coordinates with a safety check, 
-    # and selecting the desired layers
-    x_idx = x_valid.astype(int)
-    y_idx = y_valid.astype(int)
-    x_idx = np.clip(x_idx, 0, 143) 
-    y_idx = np.clip(y_idx, 0, 63)   
-    
-    
-    l_idx = np.clip(l_valid - 1, 0, n_layers - 1)
-
-    
-    return  tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx)
 
 def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
+    """
+    Build sparse tensors from processed cell data
+    Returns: features, indices, num_points
+    """
     # Here I'm following the sparse tensor format, where
     # each spatial key at a given layer, has an energy
     # (x,y) -> Layer 1 = e_1
@@ -334,7 +272,6 @@ def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
     #       -> Layer 3 = e_3
     spatial_dict = {}
     for i in range(len(e_valid)):
-        # looping through all the cells with energy deposits
         if l_valid[i] > n_layers:
             continue
         spatial_key = (x_idx[i], y_idx[i])
@@ -343,12 +280,11 @@ def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
         
         spatial_dict[spatial_key][l_idx[i]] += e_valid[i]
 
-    
     num_points = len(spatial_dict)
     if num_points == 0:
         empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
-        return empty_features, empty_indices, 0
+        return empty_features, empty_indices, 0  # Consistent order
 
     features = torch.zeros((num_points, n_layers), dtype=torch.float32)
     indices = torch.zeros((num_points, 2), dtype=torch.int32)
@@ -357,8 +293,78 @@ def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
         indices[i, 0] = x_pos
         indices[i, 1] = y_pos
         features[i, :] = torch.from_numpy(layer_energies)
-    return num_points,features,indices
+    
+    return features, indices, num_points  # Consistent order
 
+
+def save_chunk(normalization, grid_size, n_layers, current_chunk_features, 
+               current_chunk_indices, current_chunk_labels, current_chunk_masses, 
+               current_chunk_point_counts, chunk_file, chunk_idx):
+    """
+    Save chunk data and clear the input lists
+    """
+    total_points = sum(current_chunk_point_counts)
+    empty_events = sum(1 for pc in current_chunk_point_counts if pc == 0)
+
+    labels_tensor = torch.tensor(current_chunk_labels, dtype=torch.float32)
+
+    torch.save(
+        {
+            "features": current_chunk_features,
+            "indices": current_chunk_indices,
+            "labels": labels_tensor,
+            "point_counts": current_chunk_point_counts,
+            "masses": torch.tensor(current_chunk_masses, dtype=torch.float32),
+            "spatial_shape": (144, 64),  # Use actual detector dimensions
+            "n_channels": n_layers,
+            "n_events": len(current_chunk_features),
+            "total_points": total_points,
+            "empty_events": empty_events,
+            "chunk_idx": chunk_idx,
+            "normalization": normalization,
+            "grid_size": grid_size,
+            "format": "spconv_2d",
+        },
+        chunk_file,
+    )
+
+    # Clear the lists in-place
+    current_chunk_features.clear()
+    current_chunk_indices.clear()
+    current_chunk_labels.clear()
+    current_chunk_point_counts.clear()
+    current_chunk_masses.clear()
+    
+    return chunk_idx + 1
+
+
+def create_spconv_2d_data(x, y, e, layer, n_layers=3):
+    """
+    Create SpConv 2D format data using native detector coordinates
+    No cropping - use full detector dimensions
+    """
+    # Data cleaning
+    valid = e > 0
+    x_valid = x[valid]
+    y_valid = y[valid]
+    e_valid = e[valid]
+    l_valid = layer[valid].astype(int)
+
+    # Safety check for empty data
+    if len(e_valid) == 0:
+        empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
+        empty_indices = torch.zeros((0, 2), dtype=torch.int32)
+        return empty_features, empty_indices, 0
+
+    # Use raw coordinates with safety clipping
+    x_idx = x_valid.astype(int)
+    y_idx = y_valid.astype(int)
+    x_idx = np.clip(x_idx, 0, 143) 
+    y_idx = np.clip(y_idx, 0, 63)   
+    
+    l_idx = np.clip(l_valid - 1, 0, n_layers - 1)
+    
+    return tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx)
 
 def main():
     parser = argparse.ArgumentParser(description="Preprocess HDF5 datasets for SpConv 2D format")

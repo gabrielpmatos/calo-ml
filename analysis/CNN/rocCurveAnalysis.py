@@ -13,7 +13,7 @@ from spCNN.SS3L import CalorimeterCNN
 
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
-TEST_PATH = MAIN_PATH + "/multiTask/preprocessed/test_data_metadata_spconv.json"
+TEST_PATH = MAIN_PATH + "/rawCords/preprocessed/test_data_metadata_spconv.json"
 
 MODEL_PATH = "./output/SpConv_SS3L/final_model.pth"
 
@@ -22,7 +22,7 @@ def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64
-    model = CalorimeterCNN(input_shape=(5, grid_size, grid_size))  #
+    model = CalorimeterCNN(input_shape=(3, 144, grid_size))  #
     model.to(device)
 
     # Load the saved weights
