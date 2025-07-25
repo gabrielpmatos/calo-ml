@@ -15,7 +15,7 @@ from spCNN.SS3L import CalorimeterCNN
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/rawCords/preprocessed/test_data_metadata_spconv.json"
 
-MODEL_PATH = "./output/SpConv_SS3L/final_model.pth"
+MODEL_PATH = "./output/SpConv_SS3L_workers/best_model.pth"
 
 
 def load_model(model_path, device):

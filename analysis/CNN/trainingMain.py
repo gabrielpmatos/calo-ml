@@ -14,10 +14,10 @@ import json
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
-
+import torch.multiprocessing as mp
 # Define paths
 # MAIN_PATH = "/data/azamer/ALP_HDF5/"
-
+from torch.cuda.amp import GradScaler, autocast
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TRAIN_PATH = MAIN_PATH + "/preprocessed/train_data_metadata.json"
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
@@ -95,12 +95,13 @@ def train_model(
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
     """
+    scaler = GradScaler()
 
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
 
     # model = model.to(device)
-    criterion = nn.BCELoss()
+    criterion = nn.BCEWithLogitsLoss()
 
     test_input = next(iter(train_loader))
     test_data = test_input[0] if len(test_input) > 2 else test_input[0]
@@ -167,38 +168,42 @@ def train_model(
                         masses = masses.to(device).float().view(-1, 1)
 
                 optimizer.zero_grad()
-                model_outputs = model(data)
+                with autocast():
+                    model_outputs = model(data)
 
-                # Handle single-task vs multi-task outputs
-                if isinstance(model_outputs, tuple):  # Multi-task model
-                    classification_outputs, mass_outputs = model_outputs
+                    # Handle single-task vs multi-task outputs
+                    if isinstance(model_outputs, tuple):  # Multi-task model
+                        classification_outputs, mass_outputs = model_outputs
 
-                    # Classification loss
-                    class_loss = criterion(classification_outputs, targets)
+                        # Classification loss
+                        class_loss = criterion(classification_outputs, targets)
 
-                    # Mass regression loss (only for ALPs, where targets == 1)
-                    if is_multitask and masses is not None:
-                        alp_mask = (targets == 1).squeeze()
-                        if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
-                            mass_criterion = nn.MSELoss()
-                            mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
-                            # Weighted combination
-                            loss = alpha * class_loss + beta * mass_loss
+                        # Mass regression loss (only for ALPs, where targets == 1)
+                        if is_multitask and masses is not None:
+                            alp_mask = (targets == 1).squeeze()
+                            if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
+                                mass_criterion = nn.MSELoss()
+                                mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
+                                # Weighted combination
+                                loss = alpha * class_loss + beta * mass_loss
+                            else:
+                                loss = class_loss  # No ALPs in batch, only classification loss
                         else:
-                            loss = class_loss  # No ALPs in batch, only classification loss
-                    else:
-                        loss = class_loss
+                            loss = class_loss
 
-                    outputs = classification_outputs  # Use classification for accuracy calc
-                else:  # Single-task model
-                    outputs = model_outputs
-                    loss = criterion(outputs, targets)
+                        outputs = classification_outputs  # Use classification for accuracy calc
+                    else:  # Single-task model
+                        outputs = model_outputs
+                        loss = criterion(outputs, targets)
 
-                loss.backward()
-                optimizer.step()
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
+                probabilities = torch.sigmoid(outputs)
+
 
                 train_loss += loss.item()
-                train_correct += ((outputs > 0.5).float() == targets).sum().item()
+                train_correct += ((probabilities > 0.5).float() == targets).sum().item()
                 train_total += targets.size(0)
 
                 # Track batch time
@@ -281,11 +286,12 @@ def train_model(
                         outputs = model_outputs
                         val_loss += criterion(outputs, targets).item()
 
-                    val_correct += ((outputs > 0.5).float() == targets).sum().item()
+                    probabilities = torch.sigmoid(outputs)
+                    val_correct += ((probabilities > 0.5).float() == targets).sum().item()
                     val_total += targets.size(0)
 
                     # Store predictions and targets for ROC curve
-                    all_outputs.append(outputs.cpu().numpy())
+                    all_outputs.append(probabilities.cpu().numpy())
                     all_targets.append(targets.cpu().numpy())
 
                     # Free up memory
@@ -607,7 +613,10 @@ def main():
     save_path = f"{output_dir}/{model_filename}"
     torch.save(trained_model.state_dict(), save_path)
     print(f"Model saved to {save_path}")
+    pass
+
 
 
 if __name__ == "__main__":
+    
     main()
