@@ -20,7 +20,7 @@ class CalorimeterCNN(nn.Module):
     def __init__(self, input_shape=(3, 64, 64)):
         super().__init__()
 
-        self.n_layers = input_shape[0]  # 3 calorimeter layers as channels
+        self.n_layers = input_shape[0]  
         self.spatial_shape = input_shape[1:]  # (64, 64)
 
         # Sparse Conv Block 1: Process 3 input channels
@@ -44,8 +44,8 @@ class CalorimeterCNN(nn.Module):
             spconv.SparseConv2d(64, 128, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(128),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 8->4
-            spconv.ToDense(),  # Convert to dense: [batch, 128, 8, 8]
+            SparseMaxPool2d(kernel_size=2, stride=2),  
+            spconv.ToDense(),  
         )
 
         # Calculate flattened size after convolutions
@@ -71,7 +71,6 @@ class CalorimeterCNN(nn.Module):
             nn.ReLU(),
             nn.Dropout(0.3),
             nn.Linear(64, 1),
-            nn.Sigmoid(),
         )
         # mass is a distribution so likely not bounded
         self.mass_regression_head = nn.Sequential(
