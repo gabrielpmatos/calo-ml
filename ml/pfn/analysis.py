@@ -1,26 +1,21 @@
 import os 
-import argparse
 import tensorflow as tf
-import glob
-import numpy as np
-import pandas as pd
-import itertools
-import json
-import matplotlib.pyplot as plt
+import keras
 import re
 from sklearn.metrics import roc_curve, auc, roc_auc_score
 import utils
+import h5py
 
 colors = ["blue", "red", "green", "orange", "purple", "brown", "pink", "gray", "olive", "cyan"]
 MODEL_DIR = "saved_models"
 
 def parse_hyperparameters(s):
-    pattern = r"(REPROCESSED|PROCESSED)?_?depth(\d+)_width(\d+)_epochs(\d+)_lr([\d\.]+)_bs(\d+)_RLRpat(\d+)_ESpat(\d+)_RLRfact([\d\.]+)"
+    pattern = r"(REPROCESSED|PROCESSED|LATEST)?_?depth(\d+)_width(\d+)_epochs(\d+)_lr([\d\.]+)_bs(\d+)_RLRpat(\d+)_ESpat(\d+)_RLRfact([\d\.]+)"
     match = re.search(pattern, s)
     
     if match:
         return {
-            "flag": match.group(1) if match.group(1) else "UNKNOWN",  # Defaults to "UNKNOWN" if flag is missing
+            "flag": match.group(1) if match.group(1) else "UNKNOWN",
             "depth": int(match.group(2)),
             "width": int(match.group(3)),
             "epochs": int(match.group(4)),
@@ -33,255 +28,64 @@ def parse_hyperparameters(s):
     else:
         return None
 
-def load_training_history(model_path):
-    """Loads loss, accuracy, val_loss, and val_accuracy from the model's training history JSON."""
-    
-    history_path = f"saved_models/{model_path}/train_history.json"
-    
-    if not os.path.exists(history_path):
-        print(f"Warning: {history_path} not found. Skipping history data.")
-        return None  # Handle missing training history gracefully
-    
-    with open(history_path, "r") as f:
-        history = json.load(f)
-    
-    return history  # Dictionary containing 'loss', 'val_loss', 'accuracy', 'val_accuracy'
+def make_preds(model_path, train_path, val_path, test_path, out_path="preds.h5"):
 
-def append_predictions_to_hdf(model_path, samples, h5_path="predictions.h5"):
-    """Compute and append model predictions, AUC, and training history to HDF5."""
-
-    model = tf.keras.models.load_model(f"saved_models/{model_path}")
-
-    preds = {
-        "Y_pred_test": tf.nn.softmax(model.predict(samples["X_test"])).numpy()[:, 1],
-        "Y_pred_val": tf.nn.softmax(model.predict(samples["X_val"])).numpy()[:, 1],
-        "Y_pred_train": tf.nn.softmax(model.predict(samples["X_train"])).numpy()[:, 1],
+    print(f"Processing model: {model_path}")
+    
+    # Load model
+    model = keras.saving.load_model(f"saved_models/{model_path}/model.keras")
+    
+    # Load masses
+    print("Loading masses...")
+    masses = {
+        "train": utils.load_mass(train_path),
+        "val": utils.load_mass(val_path),
+        "test": utils.load_mass(test_path),
     }
-
-    truths = {
-        "Y_true_test": samples["Y_test"][:, 1],
-        "Y_true_val": samples["Y_val"][:, 1],
-        "Y_true_train": samples["Y_train"][:, 1],
-    }
-
-    aucs = {ds: roc_auc_score(truths[f"Y_true_{ds}"], preds[f"Y_pred_{ds}"]) for ds in ["train", "val", "test"]}
-    hps = parse_hyperparameters(model_path)
-    history = load_training_history(model_path)
-
-    with pd.HDFStore(h5_path, mode="a", complevel=5, complib="blosc") as store:
-        for ds in ["train", "val", "test"]:
-            row = {
-                "flag": hps.get("flag"),
-                "depth": hps.get("depth"),
-                "width": hps.get("width"),
-                "epochs": hps.get("epochs"),
-                "lr": hps.get("lr"),
-                "bs": hps.get("bs"),
-                "RLRpat": hps.get("RLRpat"),
-                "ESpat": hps.get("ESpat"),
-                "RLRfact": float(hps.get("RLRfact", np.nan)),
-                "datatype": ds,
-                "auc": float(aucs[ds]),
-            }
-
-            # Create metadata DataFrame
-            df_meta = pd.DataFrame([row])
-
-            # Append metadata to HDF5
-            store.append("predictions_metadata", df_meta, format="table", append=True, data_columns=["flag", "depth", "width", "epochs", "lr", "bs", "datatype"])
-
-            # Store training history as separate datasets
-            if ds in ["train", "val"] and history:
-                for metric in ["loss", "accuracy", "val_loss", "val_accuracy"]:
-                    if metric in history:
-                        dataset_name = f"{model_path}/{ds}/{metric}"
-                        store.put(dataset_name, pd.DataFrame({metric: history[metric]}), format="table", append=False)
-
-            # Store predictions & ground truths
-            store.put(f"{model_path}/{ds}/Y_pred", pd.DataFrame({"Y_pred": preds[f"Y_pred_{ds}"]}), format="table", append=False)
-            store.put(f"{model_path}/{ds}/Y_true", pd.DataFrame({"Y_true": truths[f"Y_true_{ds}"]}), format="table", append=False)
-
-    print(f"Model {model_path} predictions, AUC, training history, and dataset saved to {h5_path}")
-
-
-def process_models(models, train_path, val_path, test_path, h5_path="predictions.h5"):
-
+    
+    # Load processed data for making predictions
+    print("Loading processed data for predictions...")
     samples = dict(zip(
-            ["X_train", "Y_train", "X_test", "Y_test", "X_val", "Y_val", "scaler_e", "scaler_x", "scaler_y"],
-            utils.process_data(train_path, val_path, test_path)
-        ))
+        ["X_train", "Y_train", "X_val", "Y_val", "X_test", "Y_test", "scaler_e", "scaler_x", "scaler_y"],
+        utils.process_data(train_path, val_path, test_path)
+    ))
+    print(f"size of x_train: {samples['X_train'].shape}, size of y_train: {samples['Y_train'].shape}")
+    
+    # Make predictions
+    print("Making predictions...")
+    preds = {
+        "train": tf.nn.softmax(model.predict(samples["X_train"])).numpy()[:, 1],
+        "val": tf.nn.softmax(model.predict(samples["X_val"])).numpy()[:, 1],
+        "test": tf.nn.softmax(model.predict(samples["X_test"])).numpy()[:, 1],
+    }
 
-    for model_path in models:
-        append_predictions_to_hdf(model_path, samples, h5_path)
 
-    print("\nAll models processed and saved to HDF5.")
+    with h5py.File(out_path, 'w') as f:
+        for dataset in ['train', 'val', 'test']:
+            group = f.create_group(dataset)
+            group.create_dataset('predictions', data=preds[dataset])
+            group.create_dataset('masses', data=masses[dataset])
+            group.create_dataset('truth', data=samples[f"Y_{dataset}"][:, 1])
+    return
 
-def overlay_roc_curves(h5_path, filters="", dataset="val"):
-    """
-    Plots ROC curves for multiple models stored in an HDF5 file, filtered by given conditions.
+### Configure GPUs ###
+os.environ['TF_GPU_ALLOCATOR'] = 'cuda_malloc_async'
+os.environ['TF_FORCE_GPU_ALLOW_GROWTH'] = 'true'
 
-    Args:
-        h5_path (str): Path to the HDF5 file storing predictions and true labels.
-        filters (str): Query string to filter the metadata DataFrame (e.g., "epochs==3 & width==64").
-        dataset (str): Dataset to use for ROC curve ('train', 'val', or 'test').
-
-    Returns:
-        None (displays the plot)
-    """
-
+gpus = tf.config.list_physical_devices('GPU')
+if gpus:
     try:
-        # Load metadata
-        with pd.HDFStore(h5_path, "r") as store:
-            metadata_df = store.get("predictions_metadata")
+        for gpu in gpus:
+            tf.config.experimental.set_memory_growth(gpu, True)
+    except RuntimeError as e:
+        print(f"GPU setup error: {e}")
 
-        # Apply filtering if provided
-        if filters:
-            metadata_df = metadata_df.query(filters)
-
-        if metadata_df.empty:
-            print("No matching models found for the given filters.")
-            return
-
-    except (FileNotFoundError, KeyError, ValueError) as e:
-        print(f"Error: {e}")
-        return
-
-    plt.figure(figsize=(8, 6))
-
-    i=0
-    with pd.HDFStore(h5_path, "r") as store:
-        for _, row in metadata_df.iterrows():
-            i+=1
-            if i%3==0:
-                # Construct model path
-                model_path = f"REPROCESSED_depth{row['depth']}_width{row['width']}_epochs{row['epochs']}_lr{row['lr']}_bs{row['bs']}_RLRpat{row['RLRpat']}_ESpat{row['ESpat']}_RLRfact{row['RLRfact']}"
-
-                try:
-                    # Load predictions and ground truth
-                    print(model_path)
-                    Y_pred = store.get(f"/{model_path}/{dataset}/Y_pred").values.flatten()
-                    Y_true = store.get(f"/{model_path}/{dataset}/Y_true").values.flatten()
-
-                    # Compute ROC curve
-                    fpr, tpr, _ = roc_curve(Y_true, Y_pred)
-                    roc_auc = auc(fpr, tpr)
-
-                    # Generate label with model details
-                    label = f"depth={row['depth']}, width={row['width']}, lr={row['lr']}, AUC={roc_auc:.3f}"
-
-                    # Plot ROC curve
-                    plt.plot(fpr, tpr, label=label)
-
-                except KeyError:
-                    print(f"Skipping {model_path}: No {dataset} predictions available.")
-                    continue
-
-    # Plot random classifier line
-    plt.plot([0, 1], [0, 1], "k--", label="Random (AUC=0.5)")
-
-    # Customize plot
-    plt.xlabel("False Positive Rate")
-    plt.ylabel("True Positive Rate")
-    plt.title(f"ROC Curves ({dataset} set)")
-    plt.legend(loc="lower right")
-    plt.grid(True)
-    plt.savefig("roc_curve.png")
-
-def overlay_training_curves(h5_path, filters="", metric="loss"):
-    """
-    Plots training and validation curves (loss or accuracy) for multiple models stored in an HDF5 file.
-
-    Args:
-        h5_path (str): Path to the HDF5 file storing training metrics.
-        filters (str): Query string to filter the metadata DataFrame (e.g., "epochs==3 & width==64").
-        metric (str): Metric to plot ("loss" or "accuracy").
-
-    Returns:
-        None (displays the plot)
-    """
-
-    # Ensure the metric is valid
-    valid_metrics = ["loss", "accuracy"]
-    if metric not in valid_metrics:
-        raise ValueError(f"Invalid metric '{metric}'. Choose from {valid_metrics}.")
-
-    try:
-        # Load metadata and filter for models
-        with pd.HDFStore(h5_path, "r") as store:
-            metadata_df = store.get("predictions_metadata")
-
-        # Apply filtering if provided
-        if filters:
-            metadata_df = metadata_df.query(filters)
-
-        if metadata_df.empty:
-            print("No matching models found for the given filters.")
-            return
-
-    except (FileNotFoundError, KeyError, ValueError) as e:
-        print(f"Error: {e}")
-        return
-
-    # Generate distinct colors for each model
-    colors = itertools.cycle(["blue", "red", "green", "orange", "purple", "brown", "pink", "gray", "olive", "cyan"])
-
-    plt.figure(figsize=(8, 6))
-
-    i=0
-    with pd.HDFStore(h5_path, "r") as store:
-        for _, row in metadata_df.iterrows():
-            i+=1
-            if i%3==0:
-                # Construct model path
-                model_path = f"REPROCESSED_depth{row['depth']}_width{row['width']}_epochs{row['epochs']}_lr{row['lr']}_bs{row['bs']}_RLRpat{row['RLRpat']}_ESpat{row['ESpat']}_RLRfact{row['RLRfact']}"
-                
-                # Assign a unique color to this model
-                color = next(colors)
-
-                try:
-                    # Load training and validation metrics
-                    train_metric_df = store.get(f"/{model_path}/train/{metric}")
-                    val_metric_df = store.get(f"/{model_path}/val/val_{metric}")  # Validation metric keys use "val_loss" or "val_accuracy"
-
-                    # Ensure valid data
-                    if train_metric_df.empty or metric not in train_metric_df.columns:
-                        print(f"Skipping {model_path}: No train {metric} data found.")
-                        continue
-                    if val_metric_df.empty or f"val_{metric}" not in val_metric_df.columns:
-                        print(f"Skipping {model_path}: No val {metric} data found.")
-                        continue
-
-                    # Extract metric values
-                    train_values = train_metric_df[metric].values
-                    val_values = val_metric_df[f"val_{metric}"].values
-
-                    # Generate label with model details
-                    label = f"depth={row['depth']}, width={row['width']}, lr={row['lr']}, bs={row['bs']}"
-
-                    # Plot train and validation curves using the same color
-                    plt.plot(range(len(train_values)), train_values, label=f"{label} (train)", color=color)
-                    plt.plot(range(len(val_values)), val_values, linestyle="dashed", label=f"{label} (val)", color=color)
-
-                except KeyError:
-                    print(f"Skipping {model_path}: No {metric} data available.")
-                    continue
-
-    # Customize plot
-    plt.xlabel("Epochs")
-    plt.ylabel(metric.capitalize())
-    plt.title(f"Training & Validation Curve ({metric})")
-    plt.legend(loc="best")
-    plt.grid(True)
-    plt.savefig(f"{metric}.png")
-
+# File paths
 train_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TRAIN.h5"
 val_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_VAL.h5"
 test_path = "/nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TEST.h5"
 
-models = [os.path.basename(model) for model in glob.glob(f"{MODEL_DIR}/*")]
+model_path = "LATEST_depth6_width128_epochs100_lr0.0002_bs256_RLRpat3_ESpat5_RLRfact0.5"
 
-process_models(models, train_path, val_path, test_path, "models.h5")
-
-overlay_roc_curves("latest.h5","epochs==100")
-overlay_training_curves("latest.h5","epochs==100")
-
+# Process models and add predictions to original files
+make_preds(model_path, train_path, val_path, test_path, "preds.h5")

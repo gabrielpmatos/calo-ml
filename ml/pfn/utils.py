@@ -78,6 +78,7 @@ def load_cells(file_path, features_to_exclude=None):
         signal_count = np.sum(signal_mask)
         background_count = np.sum(background_mask)
         total_count = signal_count + background_count
+        print(f"Signal count: {signal_count}, Background count: {background_count}, Total count: {total_count}")
         
         signal_indices = np.where(signal_mask)[0]
         background_indices = np.where(background_mask)[0]
@@ -96,6 +97,33 @@ def load_cells(file_path, features_to_exclude=None):
         Y[:signal_count] = 1.0
         
     return X, Y, selected_features
+
+def load_mass(file_path):
+    """
+    Load mass from HDF5 file.
+    """
+    with h5py.File(file_path, "r") as f:
+        jets = f['jets']  # For truth labels
+        consts = f['consts']
+        # Get truth labels from jets dataset
+        truth_labels = jets['truth_label'][:]
+        signal_mask = truth_labels == 1
+        background_mask = truth_labels == 0
+        
+        signal_count = np.sum(signal_mask)
+        background_count = np.sum(background_mask)
+        total_count = signal_count + background_count
+        print(f"Signal count: {signal_count}, Background count: {background_count}, Total count: {total_count}")
+        
+        signal_indices = np.where(signal_mask)[0]
+        background_indices = np.where(background_mask)[0]
+        
+        m = np.zeros((total_count,))
+
+        m[:signal_count] = jets["particle_m"][signal_indices]
+        m[signal_count:] = jets["particle_m"][background_indices]
+
+    return m
 
 def load_mass_split_shower_shapes(signal_path, background_path, mass_splitting=0.05, exclude_columns=[]):
     signal_f = uproot.open(signal_path)
@@ -191,3 +219,4 @@ def process_data(train_path, val_path, test_path):
     Y_test = tf.keras.utils.to_categorical(Y_test, num_classes=2)
 
     return X_train[:, :, :], Y_train, X_val[:, :, :], Y_val, X_test[:, :, :], Y_test, scaler_e, scaler_x, scaler_y
+    
