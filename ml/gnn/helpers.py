@@ -22,8 +22,8 @@ def write_configs():
     # Define the configurations, devices is optional and will default to 1
     configs = []
 
-    configs.append({'name': 'calo_ml_LATEST','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
-    configs.append({'name': 'alp_gamma_50_300_GeV_hadd','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "alp_gamma_50_300_GeV_hadd"})
+    configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
+    #configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
     
     #configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False, 'sample_name': sample_name})
     #configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True, 'sample_name': sample_name})

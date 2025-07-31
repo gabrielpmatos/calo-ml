@@ -14,7 +14,7 @@ model:
       init_nets:
         - input_name: consts
           dense_config:
-            input_size: 5
+            input_size: 9
             output_size: &embed_dim 64
             hidden_layers: [128, 64]
             activation: &activation SiLU
@@ -46,6 +46,7 @@ model:
                 input_name: jets
                 label: truth_label
                 class_names: ["gamma", "alp"]
+                weight: 1
                 loss:
                   class_path: torch.nn.CrossEntropyLoss
                 dense_config: &task_dense_config
@@ -60,29 +61,36 @@ model:
                 name: alp_mass_regression
                 input_name: jets
                 targets: particle_m
+                weight: 1
+                
                 loss: L1Loss
                 dense_config:
                   input_size: *out_dim
                   output_size: 1
                   hidden_layers: [32, 32, 32]
                   activation: *activation
+                  final_activation:  linear
                   dropout: 0.06520929915365922
 
 data:
   variables:
     jets:
       - max_e_cell_e
+      - Cal_e
+      - w_s3
+      - f_side
+      - f1
       
     consts:
       - cell_e
-      - cell_x
-      - cell_y
+      - cell_x_sub_barycenter
+      - cell_y_sub_barycenter
       - cell_l
 
-  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_TRAIN.h5
-  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_VAL.h5
-  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_norm_dict.yaml
-  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/alp_gamma_50_300_GeV_hadd_class_dict.yaml
+  train_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_TRAIN.h5
+  val_file: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_VAL.h5
+  norm_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_norm_dict.yaml
+  class_dict: /nevis/katya01/data/users/mbressan/calo-ml/samples/hdf5/calo_ml_LATEST_class_dict.yaml
 
   batch_size: 64
   num_workers: 2

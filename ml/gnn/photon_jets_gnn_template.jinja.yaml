@@ -77,6 +77,7 @@ model:
                   output_size: 1
                   hidden_layers: [{% for i in regression_hidden_layers|default([32,32,32]) %}{{ i }}{% if not loop.last %}, {% endif %}{% endfor %}]
                   activation: *activation
+                  final_activation:  {{ mass_final_activation|default('linear') }}
                   dropout: {{ dropout_rate|default(0.1) }}
 
 data:
