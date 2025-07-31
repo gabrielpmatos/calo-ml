@@ -69,7 +69,7 @@ model:
                   output_size: 1
                   hidden_layers: [32, 32, 32]
                   activation: *activation
-                  final_activation:  linear
+                  final_activation:  ReLU
                   dropout: 0.06520929915365922
 
 data:
