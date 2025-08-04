@@ -20,7 +20,7 @@ from spCNN.SS3L import CalorimeterCNN
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 PLOT_DIR = "./output/score_mass_heatmaps"
-SPCONV_PATH = MAIN_PATH + "/spConv"
+SPCONV_PATH = MAIN_PATH + "/rawCords"
 TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
@@ -42,7 +42,7 @@ MODEL_CONFIGS = {
     #     "name": "Single-Stream All Layers",
     # },
     "spSS3L_worker": {
-        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L_workers/best_model.pth",
+        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/continued_model.pth",
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
     },

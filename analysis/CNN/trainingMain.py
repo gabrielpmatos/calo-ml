@@ -14,6 +14,8 @@ import json
 # from CNNs.multiS3Layers import CalorimeterCNN
 from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
+from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN_3D
+
 import torch.multiprocessing as mp
 # Define paths
 # MAIN_PATH = "/data/azamer/ALP_HDF5/"
@@ -49,6 +51,8 @@ def create_model(model_name, input_shape):
         from spCNN.SS3L import CalorimeterCNN
 
         return CalorimeterCNN(input_shape=input_shape)
+    elif model_name == "SpConv_SS3L_3D":  # NEW 3D MODEL
+        return CalorimeterCNN_3D(input_shape=input_shape)
     else:
         raise ValueError(f"Unknown model: {model_name}")
 
@@ -416,8 +420,8 @@ def main():
     parser.add_argument(
         "--model",
         type=str,
-        default="MS3L",
-        choices=["MSAL", "MS3L", "SSAL", "SS3L", "SpConv_SS3L"],
+        default="SpConv_SS3L",
+        choices=["MSAL", "MS3L", "SSAL", "SS3L", "SpConv_SS3L","SpConv_SS3L_3D"],
         help="Model architecture to use (default: MS3L)",
     )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current datase")
@@ -482,9 +486,15 @@ def main():
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")
     if args.model == "SpConv_SS3L":
-        model = create_model(args.model, input_shape=(3, 144, 64))  # Only 3 layers
+        model = create_model(args.model, input_shape=(2, 144, 64))  
+        is_3d_model = False
+    elif args.model == "SpConv_SS3L_3D":
+        # 3D format: (x_max, y_max, n_layers)
+        model = create_model(args.model, input_shape=(144, 64, 3))
+        is_3d_model = True
     else:
         model = create_model(args.model, input_shape=(6, grid_size, grid_size))
+        is_3d_model = False
 
     # Load previous model if continuing training
     starting_epoch = 0
@@ -527,20 +537,24 @@ def main():
 
     MEM_CHUNK = 50
 
-    if args.model == "SpConv_SS3L":
+    if args.model.startswith("SpConv_"):
         # Use SpConv dataset and loader
         SPCONV_PATH = MAIN_PATH + "/" +args.dataset
         TRAIN_PATH = SPCONV_PATH + "/preprocessed/train_data_metadata_spconv.json"
         TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
         VAL_PATH = SPCONV_PATH + "/preprocessed/val_data_metadata_spconv.json"
         train_dataset = SpConvDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)
-        train_loader = get_dataloader(train_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
-
         val_dataset = SpConvDataset(VAL_PATH, max_chunks_in_memory=MEM_CHUNK)
-        val_loader = get_dataloader(val_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
-
         test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=MEM_CHUNK)
+
+        expected_format = "spconv_3d" if is_3d_model else "spconv_2d"
+        if train_dataset.format_type != expected_format:
+            raise ValueError(f"Model {args.model} expects {expected_format} format, "
+                           f"but dataset has {train_dataset.format_type}")
+        print(f"Using {train_dataset.format_type} format with {args.model}")
         test_loader = get_dataloader(test_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
+        val_loader = get_dataloader(val_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
+        train_loader = get_dataloader(train_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
     else:
         # Use original dataset and loader
         train_dataset = ChunkedPreprocessedDataset(TRAIN_PATH, max_chunks_in_memory=MEM_CHUNK)

@@ -39,6 +39,13 @@ class SpConvDataset(Dataset):
         # Cache for loaded chunks
         self.chunk_usage = []
         # Track usage for LRU cache
+        self.format_type = self.metadata.get("format", "spconv_2d")
+        if self.format_type == "spconv_3d":
+            print(f"Detected 3D SpConv format")
+            print(f"Input channels: {self.metadata.get('n_channels', 1)}")
+        else:
+            print(f"Detected 2D SpConv format") 
+            print(f"Features per voxel: {self.metadata.get('n_channels', 3)}")
 
         # Total number of chunks
         self.n_chunks = len(self.metadata["chunk_files"])
@@ -252,96 +259,132 @@ def spconv_2d_collate(batch, device="cpu"):
 
     return spconv_tensor, combined_labels, combined_masses
 
-
-def make_spconv_collate_fn(device):
+def spconv_3d_collate(batch, device="cpu"):
     """
-    Factory function to create device-specific collate function
+    Custom collate function for 3D SpConv tensors
+    
+    Args:
+        batch: List of (features, indices, spatial_shape, label, mass) tuples
+               where features are [N, 1] (single energy channel)
+               and indices are [N, 3] (x, y, layer coordinates)
+    
+    Returns:
+        spconv_tensor: spconv.SparseConvTensor with 3D coordinates
+        labels: torch.Tensor of labels
+        masses: torch.Tensor of masses
+    """
+    all_features = []
+    all_indices = []
+    all_labels = []
+    all_masses = []
+    spatial_shape = None
 
+    for batch_idx, batch_item in enumerate(batch):
+        if len(batch_item) == 5:
+            features, indices, shape, label, mass = batch_item
+        else:  # Backward compatibility
+            features, indices, shape, label = batch_item
+            mass = torch.tensor(0.0, dtype=torch.float32)
+            
+        if spatial_shape is None:
+            spatial_shape = shape
+            
+        # Add batch index to indices: [N, 3] -> [N, 4] with [batch, x, y, layer]
+        indices = indices.to(torch.int32)
+        if indices.shape[0] > 0:
+            batch_indices = torch.full((indices.shape[0], 1), batch_idx, dtype=torch.int32)
+            indices_with_batch = torch.cat([batch_indices, indices], dim=1)
+        else:
+            indices_with_batch = torch.zeros((0, 4), dtype=torch.int32)
+
+        all_features.append(features)
+        all_indices.append(indices_with_batch)
+        all_labels.append(label)
+        all_masses.append(mass)
+
+    # Combine all samples
+    if len(all_features) > 0 and any(f.shape[0] > 0 for f in all_features):
+        combined_features = torch.cat(all_features, dim=0)
+        combined_indices = torch.cat(all_indices, dim=0)
+    else:
+        combined_features = torch.zeros((0, 1), dtype=torch.float32)  # Single energy channel
+        combined_indices = torch.zeros((0, 4), dtype=torch.int32)     # 4D indices
+
+    combined_labels = torch.stack(all_labels)
+    combined_masses = torch.stack(all_masses)
+
+    # Move to device
+    combined_features = combined_features.to(device)
+    combined_indices = combined_indices.to(device)
+    combined_labels = combined_labels.to(device)
+    combined_masses = combined_masses.to(device)
+
+    # Create 3D SpConv tensor
+    spconv_tensor = spconv.SparseConvTensor(
+        features=combined_features,  # [N, 1] - single energy channel
+        indices=combined_indices,    # [N, 4] - [batch, x, y, layer]
+        spatial_shape=spatial_shape, # (144, 64, 3)
+        batch_size=len(batch),
+    )
+
+    return spconv_tensor, combined_labels, combined_masses
+
+
+def make_spconv_collate_fn(device, format_type=None):
+    """
+    Factory function to create device and format-specific collate function
+    
     Args:
         device: torch.device or string
-
+        format_type: "2d" or "3d", if None will be auto-detected from dataset
+        
     Returns:
         Collate function that places tensors on specified device
     """
-
     def collate_fn(batch):
-        return spconv_2d_collate(batch, device)
-
+        # Auto-detect format from spatial_shape if not specified
+        if format_type is None:
+            # Get spatial shape from first item to detect format
+            sample_shape = batch[0][2]  # spatial_shape is 3rd element
+            detected_format = "3d" if len(sample_shape) == 3 else "2d"
+        else:
+            detected_format = format_type
+            
+        if detected_format == "3d":
+            return spconv_3d_collate(batch, device)
+        else:
+            return spconv_2d_collate(batch, device)
     return collate_fn
 
 
-def get_dataloader(dataset, batch_size, device, shuffle=True, num_workers=0):
+def get_dataloader(dataset, batch_size, device, shuffle=True, num_workers=0, format_type=None):
     """
-    Convenience function to create DataLoader with SpConv collate function
-
+    Convenience function to create DataLoader with appropriate SpConv collate function
+    
     Args:
         dataset: SpConvDataset instance
         batch_size: Batch size for training
         device: Device to place tensors on
         shuffle: Whether to shuffle data
         num_workers: Number of worker processes
-
+        format_type: "2d" or "3d", if None will auto-detect from dataset metadata
+        
     Returns:
         torch.utils.data.DataLoader configured for SpConv
     """
-
+    # Auto-detect format from dataset if not specified
+    if format_type is None and hasattr(dataset, 'format_type'):
+        if dataset.format_type == "spconv_3d":
+            format_type = "3d"
+        else:
+            format_type = "2d"
+    
     return DataLoader(
         dataset,
         batch_size=batch_size,
         shuffle=shuffle,
-        collate_fn=make_spconv_collate_fn(device),
+        collate_fn=make_spconv_collate_fn(device, format_type),
         num_workers=num_workers,
         pin_memory=False,
-        drop_last=False,
+        drop_last=False
     )
-
-
-if __name__ == "__main__":
-    # Test dataset loading
-    print("Testing SpConv dataset...")
-
-    TEST_PATH = "/eos/user/a/azamer/data/ALP_HDF5/spConv/preprocessed/test_data_spconv_metadata_spconv.json"
-
-    if os.path.exists(TEST_PATH):
-        try:
-            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-            print(f"Using device: {device}")
-
-            dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=1)
-
-            print("\nDataset info:")
-            print(f"  Events: {len(dataset)}")
-            print(f"  Spatial shape: {dataset.spatial_shape}")
-            print(f"  Chunk sizes: {dataset.chunk_sizes}")
-
-            # Test getting a few samples
-            for i in range(min(3, len(dataset))):
-                features, indices, spatial_shape, label, mass = dataset[i]
-                print(f"\nSample {i}:")
-                print(f"  Features shape: {features.shape}")
-                print(f"  Feature count per voxel: {features.shape[1] if features.shape[0] > 0 else 'N/A'}")
-                print(f"  Indices shape: {indices.shape}")
-                print(f"  Spatial shape: {spatial_shape}")
-                print(f"  Label: {label}")
-                print(f"  Non-zero points: {features.shape[0]}")
-
-            # Test dataloader
-            print("\nTesting dataloader...")
-            loader = get_dataloader(dataset, batch_size=4, device=device, shuffle=False)
-
-            spconv_tensor, labels, masses = next(iter(loader))
-            print(f"  Batch size: {spconv_tensor.batch_size}")
-            print(f"  Total points: {spconv_tensor.features.shape[0]}")
-            print(f"  Labels shape: {labels.shape}")
-            print(f"  Device: {spconv_tensor.features.device}")
-
-            print("SpConv dataset test successful!")
-
-        except Exception as e:
-            print(f"SpConv dataset test failed: {e}")
-            import traceback
-
-            traceback.print_exc()
-    else:
-        print(f"❌ Test metadata file not found: {TEST_PATH}")
-        print("Update TEST_PATH with your actual SpConv metadata file")

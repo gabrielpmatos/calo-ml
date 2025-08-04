@@ -72,7 +72,9 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout(0.3),
             nn.Linear(64, 1),
         )
+        
         # mass is a distribution so likely not bounded
+        
         self.mass_regression_head = nn.Sequential(
             nn.Linear(256, 64),
             nn.BatchNorm1d(64),
