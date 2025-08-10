@@ -38,7 +38,13 @@ def zero_pad_ak_array(a: ak.Array, n_max: int, pad_value = 0):
     return ak.fill_none(ak.pad_none(a, n_max, clip=True), pad_value) 
 
 # ---
-def zip_events(data_dir: Path, tree_name: str, calc_m: bool = False, mass_cut_branch: str = "", mass_range: list[float] = [0.,0.]) -> tuple[ak.Array, ...]:
+def zip_events(
+        data_dir: Path, 
+        tree_name: str, 
+        calc_m: bool = False, 
+        mass_cut_branch: str = "", 
+        mass_range: list[float] = [0.,0.],
+        nentries=None) -> tuple[ak.Array, ...]:
     """
     Zip events
 
@@ -53,7 +59,7 @@ def zip_events(data_dir: Path, tree_name: str, calc_m: bool = False, mass_cut_br
         PARTICLE_VARS.append("particle_m")
     else:
         branches_to_read = [var for var in CELL_VARS + PARTICLE_VARS + DAUGHTER_VARS + CAL_VARS]
-        arr: ak.Array = events.arrays(filter_name=branches_to_read)
+        arr: ak.Array = events.arrays(filter_name=branches_to_read, entry_stop=nentries)
 
 
     if mass_cut_branch != "" and mass_range != [0.,0.]:

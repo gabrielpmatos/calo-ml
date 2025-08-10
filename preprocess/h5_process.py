@@ -15,14 +15,14 @@ cell_attrs = ["e", "x", "y", "l"]
 particle_attrs = ["e", "m", "pz", "x", "y"]
 
 
-def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_max: int = 200):
+def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_max: int = 200, nentries=None):
     """
     Create HDF5 from input ROOT file with cells.
     """
     if class_num==1:
-        cells, particles, daughters, calo = utils.zip_events(infile, "physics", mass_cut_branch="particle_m", mass_range=mass_range)
+        cells, particles, daughters, calo = utils.zip_events(infile, "physics", mass_cut_branch="particle_m", mass_range=mass_range, nentries=nentries)
     else:
-        cells, particles, daughters, calo = utils.zip_events(infile, "physics")
+        cells, particles, daughters, calo = utils.zip_events(infile, "physics", nentries=nentries)
     clusters = cluster.make_cluster(cells, calo)
     
     out_jets = {}
@@ -78,8 +78,12 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], n_cells_ma
         (~(jets != jets)) & np.all(~(consts != consts), axis=1)
     )
 
-    valid_jets = jets[valid_mask]
+    valid_jets = jets[valid_mask]      
     valid_consts = consts[valid_mask]
+
+    # Conversion from ak makes array shape weird, so need to flatten
+    valid_jets = valid_jets.reshape((valid_jets.shape[0],))
+    valid_consts = valid_consts.reshape((valid_consts.shape[0], valid_consts.shape[-1]))
 
     return valid_jets, valid_consts
 
@@ -87,9 +91,17 @@ def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], mas
     """
     Loop through input files and dump to HDF5
     """
+
+    entries = 0
+
     for class_num, infile in zip(class_nums, infiles):
         print(f"Processing class number {class_num}: {infile}")
-        jets, consts = h5_process(infile, class_num, mass_range, n_cells_max)
+        if class_num == 1:
+            jets, consts = h5_process(infile, class_num, mass_range, n_cells_max)
+            entries = jets.shape[0]
+        else: # Match number of background to number of signal
+            jets, consts = h5_process(infile, class_num, mass_range, n_cells_max, nentries=entries)
+        
         utils.append_to_hdf5(outfile, "jets", jets)
         utils.append_to_hdf5(outfile, "consts", consts) 
 
@@ -110,5 +122,5 @@ if __name__ == "__main__":
 
     infiles = [infile_s, infile_b]
     class_nums = [1, 0]
-
+    
     write_to_hdf5(infiles, outfile, class_nums, mass_range)
