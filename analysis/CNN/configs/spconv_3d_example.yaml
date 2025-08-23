@@ -13,7 +13,7 @@ alpha: 1.0      # Classification loss weight
 beta: 0.3       # Mass regression loss weight
 
 # Data configuration
-dataset: multiTask
+dataset: rawCords3D
 
 # Training settings
 early_stopping: true
