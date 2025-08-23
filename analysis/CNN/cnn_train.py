@@ -100,7 +100,7 @@ def determine_input_shape(args):
     grid_size = 64
 
     if args.model == "SpConv_SS3L":
-        return (2, 144, 64)
+        return (3, 144, 64)
     elif args.model == "SpConv_SS3L_3D":
         # 3D format: (x_max, y_max, n_layers)
         return (144, 64, 3)
