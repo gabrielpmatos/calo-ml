@@ -50,7 +50,7 @@ def train_model(
     Returns:
         tuple: (trained_model, training_history)
     """
-    scaler = GradScaler()
+    scaler = GradScaler("cuda")
 
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
