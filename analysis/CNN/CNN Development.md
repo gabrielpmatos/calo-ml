@@ -986,3 +986,20 @@ Share environment on both, files of preprocessed tensors on both, preprocessed m
 She'll be in contact over Mattermost on how she goes ad if she finishes and all that.
 Make it so she can run it as soon as possible.
 x
+
+
+```
+python cnn_train.py \
+      --model SpConv_SS3L_3D \
+      --dataset rawCords3D \
+      --batch-size 256 \
+      --epochs 50 \
+      --learning-rate 0.001 \
+      --optimizer Adam \
+      --alpha 1.0 \
+      --beta 0.3 \
+      --job-id 3d_baseline
+
+```
+
+902
