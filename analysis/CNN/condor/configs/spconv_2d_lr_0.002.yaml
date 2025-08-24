@@ -1,7 +1,7 @@
 # 2D SpConv with learning rate 0.002
 model: SpConv_SS3L
 dataset: rawCords
-batch_size: 32
+batch_size: 256
 epochs: 30
 learning_rate: 0.002
 optimizer: Adam

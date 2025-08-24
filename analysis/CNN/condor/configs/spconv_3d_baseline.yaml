@@ -1,7 +1,7 @@
 # 3D SpConv baseline
 model: SpConv_SS3L_3D
 dataset: rawCords3D
-batch_size: 16
+batch_size: 64
 epochs: 50
 learning_rate: 0.001
 optimizer: Adam

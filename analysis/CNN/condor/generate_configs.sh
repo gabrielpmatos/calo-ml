@@ -31,7 +31,7 @@ for lr in "${learning_rates[@]}"; do
 # 2D SpConv with learning rate $lr
 model: SpConv_SS3L
 dataset: rawCords
-batch_size: 32
+batch_size: 256
 epochs: 30
 learning_rate: $lr
 optimizer: Adam
@@ -58,7 +58,7 @@ for beta in "${betas[@]}"; do
 # 2D SpConv with beta parameter $beta
 model: SpConv_SS3L
 dataset: rawCords
-batch_size: 32
+batch_size: 256
 epochs: 30
 learning_rate: 0.001
 optimizer: Adam
@@ -80,7 +80,7 @@ cat > "$CONFIG_DIR/spconv_3d_baseline.yaml" << 'EOF'
 # 3D SpConv baseline
 model: SpConv_SS3L_3D
 dataset: rawCords3D
-batch_size: 16
+batch_size: 64
 epochs: 50
 learning_rate: 0.001
 optimizer: Adam
@@ -106,7 +106,7 @@ for opt in "${optimizers[@]}"; do
 # 2D SpConv with $opt optimizer
 model: SpConv_SS3L
 dataset: rawCords
-batch_size: 32
+batch_size: 256
 epochs: 30
 learning_rate: 0.001
 optimizer: $opt
