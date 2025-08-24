@@ -20,10 +20,11 @@ from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN3D
 # Set paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
-PLOT_DIR = "./output/score_mass_heatmaps"
+# PLOT_DIR will be set per model in main() function
+PLOT_DIR_BASE = "./output/score_mass_heatmaps"
 SPCONV_PATH = MAIN_PATH + "/rawCords"
 TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
-os.makedirs(PLOT_DIR, exist_ok=True)
+os.makedirs(PLOT_DIR_BASE, exist_ok=True)
 
 # Model definitions
 MODEL_CONFIGS = {
@@ -47,11 +48,11 @@ MODEL_CONFIGS = {
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
     },
-    "SpConv_SS3L_3D": {
-        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L_3D_3d_fixed_pooling/best_model.pth",
-        "model_class": CalorimeterCNN3D,
-        "name": "3D Sparse Conv Single-Stream 3 Layers",
-    },
+#    "SpConv_SS3L_3D": {
+#        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L_3D_3d_fixed_pooling/best_model.pth",
+#        "model_class": CalorimeterCNN3D,
+#        "name": "3D Sparse Conv Single-Stream 3 Layers",
+#    },
 }
 
 
@@ -349,7 +350,17 @@ def main():
         print(f"  ALPs: {np.sum(alp_mask)} ({np.sum(alp_mask)/len(labels)*100:.1f}%)")
         print(f"  Photons: {np.sum(photon_mask)} ({np.sum(photon_mask)/len(labels)*100:.1f}%)")
 
-        save_path = os.path.join(PLOT_DIR, f"{model_key}_score_mass_heatmap.png")
+        
+        # Apply sigmoid to convert logits to probabilities (0-1 range)
+        scores = torch.sigmoid(torch.tensor(scores)).numpy()
+        
+        # Create model-specific output directory
+        model_plot_dir = f"{PLOT_DIR_BASE}_{model_key}"
+        os.makedirs(model_plot_dir, exist_ok=True)
+        
+        print(f"Score range: {scores.min():.4f} to {scores.max():.4f}")
+        
+        save_path = os.path.join(model_plot_dir, f"{model_key}_score_mass_heatmap.png")
         create_score_mass_heatmap(scores, labels, masses, config["name"], save_path)
 
     print("\n" + "=" * 50)
