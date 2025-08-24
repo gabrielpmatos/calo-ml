@@ -1,0 +1,16 @@
+# 2D SpConv with high emphasis on mass regression
+
+model: SpConv_SS3L
+dataset: rawCords
+batch_size: 32
+epochs: 40
+learning_rate: 0.001
+optimizer: Adam
+weight_decay: 1e-5
+
+# Multi-task learning - higher beta for mass regression
+alpha: 1.0
+beta: 0.5
+
+# Training settings
+early_stopping: true

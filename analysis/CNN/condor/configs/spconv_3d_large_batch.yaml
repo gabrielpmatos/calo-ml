@@ -1,0 +1,16 @@
+# 3D SpConv with larger batch size for better training stability
+
+model: SpConv_SS3L_3D
+dataset: rawCords3D
+batch_size: 24
+epochs: 50
+learning_rate: 0.0005
+optimizer: Adam
+weight_decay: 1e-4
+
+# Multi-task learning
+alpha: 1.0
+beta: 0.3
+
+# Training settings
+early_stopping: true

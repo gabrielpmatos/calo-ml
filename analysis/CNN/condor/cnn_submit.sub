@@ -1,0 +1,24 @@
+# HTCondor submission file for CNN hyperparameter optimization on lxplus
+# Adapted for lxplus HTCondor system
+
+executable            = condor/scripts/run_cnn.sh
+output                = condor/logs/$(ClusterId).$(ProcId).out
+error                 = condor/logs/$(ClusterId).$(ProcId).err
+log                   = condor/logs/$(ClusterId).log
+universe              = vanilla
+
+# lxplus HTCondor settings
++JobFlavour = "longlunch"
+requirements = (OpSysAndVer =?= "AlmaLinux9")
+
+# Resource requirements for lxplus
+request_memory = 16GB
+request_gpus = 1
+request_cpus = 2
+
+# Environment and data access
+getenv = True
+environment = "ALP_DATA_PATH=/eos/user/a/azamer/data/ALP_HDF5"
+
+# Queue jobs with different hyperparameter combinations
+queue arguments from condor/hyperparams.txt

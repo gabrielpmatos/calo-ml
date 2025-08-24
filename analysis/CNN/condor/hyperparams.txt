@@ -1,0 +1,16 @@
+# CNN Hyperparameter Sweep Configuration
+# Format: config_file.yaml job_id_suffix
+# Learning rate and beta parameter sweeps
+
+spconv_2d_lr_0.0005.yaml spconv_2d_lr_0.0005
+spconv_2d_lr_0.001.yaml spconv_2d_lr_0.001
+spconv_2d_lr_0.002.yaml spconv_2d_lr_0.002
+spconv_2d_lr_0.005.yaml spconv_2d_lr_0.005
+spconv_2d_beta_0.1.yaml spconv_2d_beta_0.1
+spconv_2d_beta_0.2.yaml spconv_2d_beta_0.2
+spconv_2d_beta_0.5.yaml spconv_2d_beta_0.5
+spconv_2d_beta_1.0.yaml spconv_2d_beta_1.0
+spconv_2d_beta_2.0.yaml spconv_2d_beta_2.0
+spconv_3d_baseline.yaml spconv_3d_baseline
+spconv_2d_adam.yaml spconv_2d_adam
+spconv_2d_adamw.yaml spconv_2d_adamw
