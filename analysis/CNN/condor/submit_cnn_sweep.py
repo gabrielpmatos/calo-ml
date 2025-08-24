@@ -70,10 +70,12 @@ def submit_condor_jobs(dry_run=False, max_jobs=None):
     print("Auto-confirming submission...")
     print("Submitting jobs...")
 
-    # Submit to CONDOR
-    print("Submitting to CONDOR...")
+    # Submit to CONDOR with spool option to avoid EOS restrictions
+    print("Submitting to CONDOR with -spool option...")
     try:
-        result = subprocess.run(["condor_submit", "condor/cnn_submit.sub"], capture_output=True, text=True, check=True)
+        result = subprocess.run(
+            ["condor_submit", "-spool", "condor/cnn_submit.sub"], capture_output=True, text=True, check=True
+        )
 
         print("SUCCESS: Jobs submitted to CONDOR")
         print(result.stdout)
@@ -97,6 +99,10 @@ def submit_condor_jobs(dry_run=False, max_jobs=None):
     print("  condor_q")
     print("  condor_q -better-analyze")
     print("  python condor/monitor_jobs.py")
+    print("")
+    print("IMPORTANT: Jobs use -spool option. To retrieve results when complete:")
+    print("  condor_transfer_data <cluster_id>")
+    print("  Results will be transferred to: condor/results/")
 
 
 def main():
