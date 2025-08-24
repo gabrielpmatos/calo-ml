@@ -30,17 +30,18 @@ export ALP_DATA_PATH="/eos/user/a/azamer/data/ALP_HDF5"
 export CUDA_VISIBLE_DEVICES=0
 
 echo "Starting training..."
+mkdir -p results/${JOB_ID}
 python cnn_train.py \
     --config condor/configs/${CONFIG_FILE} \
     --job-id ${JOB_ID} \
-    2>&1 | tee condor/results/${JOB_ID}/training.log
+    2>&1 | tee results/${JOB_ID}/training.log
 
 echo "Training completed at $(date)"
 echo "Moving output files..."
 
 # Move all outputs to results directory
 if [ -d "output" ]; then
-    mv output/* condor/results/${JOB_ID}/
+    mv output/* results/${JOB_ID}/
 fi
 
 echo "Job $JOB_ID completed successfully"
