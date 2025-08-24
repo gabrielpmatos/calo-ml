@@ -1003,3 +1003,39 @@ python cnn_train.py \
 ```
 
 902
+
+## CONDOR Hyperparameter Sweep
+
+### Overview
+Submitted 12 hyperparameter configurations for optimization on UChicago CONDOR:
+
+**Parameter Space:**
+- **Learning Rate Sweep**: 0.0005, 0.001, 0.002, 0.005 (4 configs)
+- **Multi-task Beta**: 0.1, 0.2, 0.5, 1.0, 2.0 (5 configs) 
+- **Optimizer Comparison**: Adam vs AdamW (2 configs)
+- **3D Architecture**: SpConv_SS3L_3D baseline (1 config)
+
+**Base Config:** SpConv_SS3L, 256 batch size, 30 epochs, α=1.0
+
+### Results Status
+Initial sweep (cluster 1395954) failed due to import errors - CONDOR submission fixed for proper directory transfer. Results will be saved in  with formatted JSON metrics, training curves, and model weights.
+
+**Target Performance:** AUC > 0.75, Accuracy > 70%
+
+## CONDOR Hyperparameter Sweep
+
+### Overview
+Submitted 12 hyperparameter configurations for optimization on UChicago CONDOR:
+
+**Parameter Space:**
+- **Learning Rate Sweep**: 0.0005, 0.001, 0.002, 0.005 (4 configs)
+- **Multi-task Beta**: 0.1, 0.2, 0.5, 1.0, 2.0 (5 configs) 
+- **Optimizer Comparison**: Adam vs AdamW (2 configs)
+- **3D Architecture**: SpConv_SS3L_3D baseline (1 config)
+
+**Base Config:** SpConv_SS3L, 256 batch size, 30 epochs, alpha=1.0
+
+### Results Status
+Initial sweep (cluster 1395954) failed due to import errors - CONDOR submission fixed for proper directory transfer. Results will be saved in output directories with formatted JSON metrics, training curves, and model weights.
+
+**Target Performance:** AUC > 0.75, Accuracy > 70%
