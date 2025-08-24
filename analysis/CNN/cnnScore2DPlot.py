@@ -44,6 +44,7 @@ MODEL_CONFIGS = {
     #     "name": "Single-Stream All Layers",
     # },
     "spSS3L_worker": {
+    "SpConv_SS3L_continued": {        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/continued_model.pth",        "model_class": CalorimeterCNN,        "name": "SpConv SS3L Continued Model",    },
         "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/continued_model.pth",
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
