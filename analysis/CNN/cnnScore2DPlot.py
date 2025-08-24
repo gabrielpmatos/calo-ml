@@ -14,6 +14,7 @@ from collections import Counter
 from rocCurveAnalysis import get_predictions_with_mass
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
 from spCNN.SS3L import CalorimeterCNN
+from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN3D
 # Import dataset
 
 # Set paths
@@ -46,13 +47,26 @@ MODEL_CONFIGS = {
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
     },
+    "SpConv_SS3L_3D": {
+        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L_3D_3d_fixed_pooling/best_model.pth",
+        "model_class": CalorimeterCNN3D,
+        "name": "3D Sparse Conv Single-Stream 3 Layers",
+    },
 }
 
 
 def load_model(config, device):
     """Load model with specified architecture and weights"""
     grid_size = 64
-    model = config["model_class"](input_shape=(3, 144, grid_size))
+    # Handle different input shapes for 2D vs 3D models
+    if 'SS3L_3D' in config.get('name', ''):
+        # 3D models expect (1, 144, 64) - only energy channel
+        input_shape = (1, 144, grid_size)
+    else:
+        # 2D models expect (3, 144, 64) - energy, x, y channels
+        input_shape = (3, 144, grid_size)
+    
+    model = config["model_class"](input_shape=input_shape)
     model.load_state_dict(torch.load(config["path"], map_location=device))
     model.to(device)
     model.eval()
@@ -307,7 +321,14 @@ def main():
 
     # Load test dataset
     print("Loading test dataset...")
-    test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
+    # Load appropriate dataset based on model types
+    has_3d_model = any("SS3L_3D" in config.get("name", "") for config in MODEL_CONFIGS.values())
+    if has_3d_model:
+        # Use 3D dataset for 3D models
+        test_path_3d = MAIN_PATH + "/rawCords3D/preprocessed/test_data_metadata_spconv.json"
+        test_dataset = SpConvDataset(test_path_3d, max_chunks_in_memory=5)
+    else:
+        test_dataset = SpConvDataset(TEST_PATH, max_chunks_in_memory=5)
     test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, device=device, shuffle=False)
 
     raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
