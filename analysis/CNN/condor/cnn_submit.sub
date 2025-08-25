@@ -24,7 +24,7 @@ compress_files = core, spCNN, CNNs
 transfer_input_files = run_cnn.sh, cnn_train.py, core, spCNN, CNNs, condor/configs, ChunkedPreprocessedDataset.py, trainingAnalysisFunctions.py
 
 # Transfer output directory with all results
-transfer_output_files = output
+transfer_output_files = *.json, *.csv, *.png
 
 # Environment and data access
 getenv = True
