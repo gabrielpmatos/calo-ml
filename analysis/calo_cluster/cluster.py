@@ -2,7 +2,7 @@ import numpy as np
 import awkward as ak
 from functools import cached_property
 
-import cell_utils as utils
+import calo_cluster.cell_utils as utils
 from constants import X_TO_ETA, ECAL_DX, ECAL_DY
 
 

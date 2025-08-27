@@ -22,8 +22,8 @@ def write_configs():
     # Define the configurations, devices is optional and will default to 1
     configs = []
 
-    configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
-    #configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': False, 'sample_name': "calo_ml_LATEST"})
+    configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': True, 'sample_name': "calo_ml_LATEST"})
+    #configs.append({'name': 'optimal','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'some', 'log_mass': True, 'sample_name': "calo_ml_LATEST"})
     
     #configs.append({'name': 'lin','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': False, 'sample_name': sample_name})
     #configs.append({'name': 'log','num_heads': 8, 'embed_factor': 8, 'num_encoder_layers': 1, 'out_dim': 128, 'dropout_rate': 0.06520929915365922, 'batch_size': 64, 'input_vars': 'none', 'log_mass': True, 'sample_name': sample_name})
@@ -929,7 +929,7 @@ if __name__ == "__main__":
     
     #configs += ["logs/photon_jets_gnn_optuna_s1_t6_20250531-T182225"]
     #configs += ["logs/photon_jets_gnn_optuna_s2_t6_20250606-T110748"]
-    configs += ["logs/photon_jets_gnn_optuna_s3_t13_20250715-T111157"]
+    configs += ["logs/photon_jets_gnn_optimal_identity_20250731-T134850"]
     masses = [0., 0.1, 0.2, 0.5, 1.0, 1.5, 2, 2.5]
     continuous_masses = True   
     data_test_file = f"{project_directory}/samples/hdf5/{sample_name}_TEST.h5"

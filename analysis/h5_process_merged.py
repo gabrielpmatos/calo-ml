@@ -3,7 +3,6 @@ import h5py
 import numpy as np
 import awkward as ak
 import preprocess
-import utils
 
 from constants import shower_shapes
 from pathlib import Path
@@ -13,6 +12,7 @@ max_e_cell_attrs = ["e", "x", "y"]
 barycenter_attrs = ["x", "y"]
 cell_attrs = ["e", "x", "y", "l"]
 particle_attrs = ["e", "m", "pz"]
+daughter_attrs = ["x", "y", "px", "py", "pz", "e"]  # Add the daughter attributes you want
 
 # Function to append data to an HDF5 file
 def append_to_hdf5(file_path, dataset_name, new_data):
@@ -77,7 +77,17 @@ def h5_process(infile: Path, class_num: int, mass_range: list[float], calc_m: bo
     # Get particle attributes
     for attr in particle_attrs:
         values = ak.flatten(getattr(particles, attr)) # NOTE: could have many particles, but only one here so flatten
-        out_jets[f"particle_{attr}"] = np.asarray(ak.fill_none(values, np.nan))    
+        out_jets[f"particle_{attr}"] = np.asarray(ak.fill_none(values, np.nan))   
+
+    # Get daughter particle attributes - flattened to daughter_1_x, daughter_2_x, etc.
+    for attr in daughter_attrs:
+        daughter_values = getattr(daughters, attr)
+        
+        # Extract each daughter's attribute separately
+        for i in range(2):
+            # Get the i-th daughter's attribute value for each event
+            daughter_i_values = ak.pad_none(daughter_values, 2, axis=1)[:, i]
+            out_jets[f"daughter_{i+1}_{attr}"] = np.asarray(ak.fill_none(daughter_i_values, np.nan))
 
     # Get cell attributes
     argsorted = ak.argsort(clusters.cells.e, axis=1, ascending=False)
@@ -106,7 +116,7 @@ def write_to_hdf5(infiles: list[Path], outfile: Path, class_nums: list[int], mas
     """
     for class_num, infile in zip(class_nums, infiles):
         print(f"Processing class number {class_num}: {infile}")
-        jets, consts = h5_process(infile, class_num, mass_range, n_cells_max)
+        jets, consts = h5_process(infile, class_num, mass_range, calc_m, n_cells_max)
         append_to_hdf5(outfile, "jets", jets)
         append_to_hdf5(outfile, "consts", consts) 
 

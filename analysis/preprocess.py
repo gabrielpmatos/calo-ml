@@ -4,7 +4,7 @@ import numpy as np
 
 from pathlib import Path
 from constants import CELL_VARS, PARTICLE_VARS, DAUGHTER_VARS, CAL_VARS
-from cluster import CalorimeterCluster
+from calo_cluster.cluster import CalorimeterCluster
 
 ak.behavior["*", "cluster"] = CalorimeterCluster
 
@@ -35,7 +35,6 @@ def _zip_events(data_dir: Path, tree_name: str, calc_m: bool = False, mass_cut_b
         branches_to_read = [var for var in CELL_VARS + PARTICLE_VARS + DAUGHTER_VARS + CAL_VARS]
         arr: ak.Array = events.arrays(filter_name=branches_to_read)
         arr["particle_m"] = np.sqrt(arr.particle_e**2 - arr.particle_px**2 - arr.particle_py**2 - arr.particle_pz**2)
-        print("Masses: ", list(np.round(np.unique(arr["particle_m"]), decimals=7)))
         PARTICLE_VARS.append("particle_m")
     else:
         branches_to_read = [var for var in CELL_VARS + PARTICLE_VARS + DAUGHTER_VARS + CAL_VARS]
