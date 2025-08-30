@@ -103,10 +103,12 @@ def train_model(
                 compute_start = time.time()
 
                 # Handle both single-task and multi-task data
-                if len(batch_data) == 3:  # Multi-task: (data, targets, masses)
+                if len(batch_data) == 3:  
+                    # Multi-task: (data, targets, masses)
                     data, targets, masses = batch_data
                     is_multitask = True
-                else:  # Single-task: (data, targets)
+                else:  
+                    # Single-task: (data, targets)
                     data, targets = batch_data
                     masses = None
                     is_multitask = False
@@ -136,18 +138,22 @@ def train_model(
                         # Mass regression loss (only for ALPs, where targets == 1)
                         if is_multitask and masses is not None:
                             alp_mask = (targets == 1).squeeze()
-                            if alp_mask.sum() > 0:  # Only if there are ALPs in this batch
+                            if alp_mask.sum() > 0: 
+                                 # Only if there are ALPs in this batch
                                 mass_criterion = nn.MSELoss()
                                 mass_loss = mass_criterion(mass_outputs[alp_mask], masses[alp_mask])
                                 # Weighted combination
                                 loss = alpha * class_loss + beta * mass_loss
                             else:
-                                loss = class_loss  # No ALPs in batch, only classification loss
+                                loss = class_loss  
+                                # No ALPs in batch, only classification loss
                         else:
                             loss = class_loss
 
-                        outputs = classification_outputs  # Use classification for accuracy calc
-                    else:  # Single-task model
+                        outputs = classification_outputs 
+                         # Use classification for accuracy calc
+                    else:  
+                        # Single-task model
                         outputs = model_outputs
                         loss = criterion(outputs, targets)
 
@@ -196,15 +202,18 @@ def train_model(
             with torch.no_grad():
                 for batch_data in val_loader:
                     # Handle both single-task and multi-task data
-                    if len(batch_data) == 3:  # Multi-task
+                    if len(batch_data) == 3: 
+                        # Multi-task
                         data, targets, masses = batch_data
                         is_multitask = True
-                    else:  # Single-task
+                    else:  
+                        # Single-task
                         data, targets = batch_data
                         masses = None
                         is_multitask = False
 
-                    if hasattr(data, "features"):  # SpConv tensor
+                    if hasattr(data, "features"): 
+                         # SpConv tensor
                         targets = targets.float().view(-1, 1)
                         if is_multitask:
                             masses = masses.float().view(-1, 1)
@@ -217,7 +226,8 @@ def train_model(
                     model_outputs = model(data)
 
                     # Handle single-task vs multi-task outputs
-                    if isinstance(model_outputs, tuple):  # Multi-task model
+                    if isinstance(model_outputs, tuple): 
+                         # Multi-task model
                         classification_outputs, mass_outputs = model_outputs
 
                         # Classification loss
@@ -236,7 +246,8 @@ def train_model(
                             val_loss += class_loss.item()
 
                         outputs = classification_outputs
-                    else:  # Single-task model
+                    else:  
+                        # Single-task model
                         outputs = model_outputs
                         val_loss += criterion(outputs, targets).item()
 
