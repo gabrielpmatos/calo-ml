@@ -52,7 +52,7 @@ def save_sweep_results(args, test_results, history, output_dir):
 
 def setup_output_directory(args):
     """Create and return output directory path."""
-    output_dir = f"output/{args.model}"
+    output_dir = f"results/{args.model}"
     if args.job_id:
         output_dir += f"_{args.job_id}"
     os.makedirs(output_dir, exist_ok=True)
@@ -63,7 +63,7 @@ def load_existing_model(model, args, output_dir, device):
     """Load existing model for continued training."""
     starting_epoch = 0
 
-    if not args.model_path:
+    if not getattr(args, "model_path", None):
         args.model_path = f"{output_dir}/final_model.pth"
 
     if args.continue_training:
@@ -145,7 +145,7 @@ def create_argument_parser():
     )
     parser.add_argument("--batch-size", type=int, default=16, help="The batch size of the current dataset")
     parser.add_argument("--epochs", type=int, default=20, help="Number of epochs to train")
-    parser.add_argument("--model-path", type=str, help="Path to saved model for continued training")
+    parser.add_argument("--model-path", type=str, default=None, help="Path to saved model for continued training")
     parser.add_argument("--early-stopping", action="store_true", default=True, help="Enable early stopping")
 
     # Multi-task learning weights
@@ -160,7 +160,7 @@ def create_argument_parser():
 
     # Job management
     parser.add_argument("--job-id", type=str, default="", help="Unique job identifier")
-    parser.add_argument("--dataset", type=str, default="multiTask", help="Preprocessed directory to use")
+    parser.add_argument("--dataset", type=str, default="rawCords", help="Preprocessed directory to use")
 
     return parser
 
