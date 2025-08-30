@@ -71,9 +71,12 @@ def create_data_loaders(train_dataset, val_dataset, test_dataset, args, device):
 
     if args.model.startswith("SpConv_"):
         # Use SpConv data loaders
-        train_loader = get_dataloader(train_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
-        val_loader = get_dataloader(val_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
-        test_loader = get_dataloader(test_dataset, batch_size=batch_size, device=device, shuffle=False, num_workers=0)
+        train_loader = get_dataloader(train_dataset, batch_size=batch_size,
+         device=device, shuffle=False, num_workers=0)
+        val_loader = get_dataloader(val_dataset, batch_size=batch_size, 
+        device=device, shuffle=False, num_workers=0)
+        test_loader = get_dataloader(test_dataset, batch_size=batch_size,
+         device=device, shuffle=False, num_workers=0)
     else:
         # Use regular PyTorch data loaders
         train_loader = DataLoader(
@@ -85,10 +88,12 @@ def create_data_loaders(train_dataset, val_dataset, test_dataset, args, device):
             persistent_workers=False,
         )
         val_loader = DataLoader(
-            val_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
+            val_dataset, batch_size=batch_size, num_workers=1, 
+            pin_memory=(device == "cuda"), persistent_workers=False
         )
         test_loader = DataLoader(
-            test_dataset, batch_size=batch_size, num_workers=1, pin_memory=(device == "cuda"), persistent_workers=False
+            test_dataset, batch_size=batch_size, num_workers=1,
+             pin_memory=(device == "cuda"), persistent_workers=False
         )
 
     return train_loader, val_loader, test_loader
@@ -106,12 +111,15 @@ def create_optimizer(model, args):
         PyTorch optimizer
     """
     if args.optimizer == "Adam":
-        optimizer = torch.optim.Adam(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
+        optimizer = torch.optim.Adam(model.parameters(), 
+        lr=args.learning_rate, weight_decay=args.weight_decay)
     elif args.optimizer == "AdamW":
-        optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay)
+        optimizer = torch.optim.AdamW(model.parameters(),
+         lr=args.learning_rate, weight_decay=args.weight_decay)
     elif args.optimizer == "SGD":
         optimizer = torch.optim.SGD(
-            model.parameters(), lr=args.learning_rate, momentum=0.9, weight_decay=args.weight_decay
+            model.parameters(), lr=args.learning_rate, momentum=0.9,
+             weight_decay=args.weight_decay
         )
     else:
         raise ValueError(f"Unknown optimizer: {args.optimizer}")
