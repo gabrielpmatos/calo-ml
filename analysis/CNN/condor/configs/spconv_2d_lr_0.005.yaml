@@ -2,7 +2,7 @@
 model: SpConv_SS3L
 dataset: rawCords
 batch_size: 256
-epochs: 30
+epochs: 5
 learning_rate: 0.005
 optimizer: Adam
 weight_decay: 1e-4
