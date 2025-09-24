@@ -99,7 +99,7 @@ def train_model(
     Train the CNN model with memory optimizations
     Keep timing measurements in the same places
     """
-    scaler = GradScaler()
+    scaler = GradScaler("cuda")
 
     device = torch.device(device if torch.cuda.is_available() else "cpu")
     print(f"Using device: {device}")
@@ -462,7 +462,7 @@ def main():
     parser.add_argument("--job-id", type=str, default="", 
                    help="Unique job identifier")
     parser.add_argument("--dataset", type=str,
-                        default = "multiTask",
+                        default = "rawCords",
                    help="preprocessed directory to use, default is multiTask")
     args = parser.parse_args()
     output_dir = f"output/{args.model}"
@@ -486,7 +486,7 @@ def main():
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")
     if args.model == "SpConv_SS3L":
-        model = create_model(args.model, input_shape=(2, 144, 64))  
+        model = create_model(args.model, input_shape=(3, 144, 64))  
         is_3d_model = False
     elif args.model == "SpConv_SS3L_3D":
         # 3D format: (x_max, y_max, n_layers)

@@ -1,6 +1,5 @@
 #!/bin/bash
 # HTCondor execution script for CNN training on lxplus
-# Fixed for proper conda environment and module imports
 
 # Arguments passed from hyperparams.txt
 CONFIG_FILE=$1
@@ -9,44 +8,46 @@ JOB_ID=$2
 echo "Starting CNN training with config: $CONFIG_FILE, job_id: $JOB_ID"
 echo "Host: $(hostname)"
 echo "Date: $(date)"
-echo "GPU info:"
-nvidia-smi || echo "nvidia-smi not available"
 
-# Set up lxplus environment
-echo "Setting up lxplus environment..."
+# Extract modules from tarball
+echo "Extracting modules..."
+tar -xzf cnn_modules.tar.gz
+ls -la
 
-# Use the specific conda environment path you provided
-export PATH="/eos/user/a/azamer/conda_envs/lepton-jets/bin:$PATH"
-export CONDA_PREFIX="/eos/user/a/azamer/conda_envs/lepton-jets"
-
-# Set PYTHONPATH to include current directory and modules
-export PYTHONPATH=".:./core:./spCNN:./CNNs:$PYTHONPATH"
-
-# Create results directory for this job
-mkdir -p results/${JOB_ID}
-
-# Set environment variables for data access
+# Set up environment
 export ALP_DATA_PATH="/eos/user/a/azamer/data/ALP_HDF5"
 export CUDA_VISIBLE_DEVICES=0
+export PYTHONPATH=".:$PYTHONPATH"
 
-echo "Python path: $PYTHONPATH"
 echo "Python version:"
 python --version
 echo "Available modules:"
-ls -la core/ spCNN/ CNNs/ 2>/dev/null || echo "Module directories not found"
+ls -la core/ spCNN/ CNNs/
 
 echo "Starting training..."
-python cnn_train.py \
-    --config configs/${CONFIG_FILE} \
-    --job-id ${JOB_ID} \
-    2>&1 | tee results/${JOB_ID}/training.log
+python cnn_train.py     --config condor/configs/${CONFIG_FILE}     --job-id ${JOB_ID}     2>&1 | tee training.log
 
 echo "Training completed at $(date)"
-echo "Moving output files..."
+echo "Collecting output files..."
 
-# Move any additional outputs to results directory
+# Create a results directory in working directory for CONDOR transfer
+mkdir -p results
+
+# The training script creates output/{model}_{job_id}/ directory
+# Find the actual output directory and copy contents to results/
 if [ -d "output" ]; then
-    cp -r output/* results/${JOB_ID}/ 2>/dev/null || echo "No output directory to copy"
+    OUTPUT_DIR=$(find output -name "*${JOB_ID}" -type d | head -1)
+    if [ -n "$OUTPUT_DIR" ]; then
+        echo "Found output directory: $OUTPUT_DIR"
+        cp -r "$OUTPUT_DIR"/* results/
+        echo "Copied files to results/"
+    else
+        echo "Warning: No output directory found for job $JOB_ID"
+        ls -la output/
+    fi
 fi
+
+# Copy training log to results
+cp training.log results/
 
 echo "Job $JOB_ID completed successfully"

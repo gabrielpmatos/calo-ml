@@ -90,7 +90,7 @@ def evaluate_model(model, test_loader, device="cuda"):
     all_preds = []
     all_labels = []
 
-    criterion = nn.BCELoss()
+    criterion = nn.BCEWithLogitsLoss()
 
     with torch.no_grad():
         for batch_data in test_loader:
@@ -128,7 +128,7 @@ def evaluate_model(model, test_loader, device="cuda"):
             correct += (preds == targets).sum().item()
             total += targets.size(0)
 
-            all_preds.append(outputs.cpu().numpy())
+            all_preds.append(torch.sigmoid(outputs).cpu().numpy())
             all_labels.append(targets.cpu().numpy())
 
             # Free up memory

@@ -271,36 +271,53 @@ def event_processing(normalization, n_layers, masses, current_chunk_features,
 
 def tensor_construction(n_layers, e_valid, l_valid, x_idx, y_idx, l_idx):
     """
-    Build sparse tensors from processed cell data
+    Build sparse tensors from processed cell data with layers as feature channels
     Returns: features, indices, num_points
-    Format: (energy,layer) as features, (x,y) as indices
-    Returns: features, indices, num_points
+    Format: features=[energy_layer1, energy_layer2, ..., energy_layerN], indices=(x,y)
     """
-    
+
     # Filter for valid layers
     layer_mask = l_valid <= n_layers
     e_filtered = e_valid[layer_mask]
     x_filtered = x_idx[layer_mask]
     y_filtered = y_idx[layer_mask]
     l_filtered = l_idx[layer_mask]
-    
-    num_points = len(e_filtered)
-    if num_points == 0:
-        empty_features = torch.zeros((0, 2), dtype=torch.float32)  
-        # [energy, layer]
-        empty_indices = torch.zeros((0, 2), dtype=torch.int32)   
-          # [x, y]
+
+    if len(e_filtered) == 0:
+        empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
+        empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
 
-    # Create features: [energy, layer]
-    features = torch.zeros((num_points, 2), dtype=torch.float32)
-    features[:, 0] = torch.from_numpy(e_filtered)    
-    features[:, 1] = torch.from_numpy(l_filtered.astype(np.float32)) 
-    
-    # Create indices: [x, y]
+    # Create a dictionary to accumulate energy values at each spatial location
+    spatial_dict = {}
+
+    for i in range(len(e_filtered)):
+        spatial_key = (x_filtered[i], y_filtered[i])
+
+        if spatial_key not in spatial_dict:
+            # Initialize with zeros for all layers
+            spatial_dict[spatial_key] = np.zeros(n_layers, dtype=np.float32)
+
+        # Add energy to the appropriate layer channel
+        spatial_dict[spatial_key][l_filtered[i]] += e_filtered[i]
+
+    # Convert dictionary to tensors
+    num_points = len(spatial_dict)
+
+    if num_points == 0:
+        empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
+        empty_indices = torch.zeros((0, 2), dtype=torch.int32)
+        return empty_features, empty_indices, 0
+
+    # Create feature and index tensors
+    features = torch.zeros((num_points, n_layers), dtype=torch.float32)
     indices = torch.zeros((num_points, 2), dtype=torch.int32)
-    indices[:, 0] = torch.from_numpy(x_filtered)
-    indices[:, 1] = torch.from_numpy(y_filtered)
+
+    for i, ((x_pos, y_pos), layer_energies) in enumerate(spatial_dict.items()):
+        indices[i, 0] = x_pos
+        indices[i, 1] = y_pos
+        features[i, :] = torch.from_numpy(layer_energies)
+
     return features, indices, num_points
 
 
@@ -364,7 +381,7 @@ def create_spconv_2d_data(x, y, e, layer, n_layers=3):
 
     # Safety check for empty data
     if len(e_valid) == 0:
-        empty_features = torch.zeros((0, 2), dtype=torch.float32)
+        empty_features = torch.zeros((0, n_layers), dtype=torch.float32)
         empty_indices = torch.zeros((0, 2), dtype=torch.int32)
         return empty_features, empty_indices, 0
 

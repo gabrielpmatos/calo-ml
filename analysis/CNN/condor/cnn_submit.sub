@@ -1,5 +1,5 @@
 # HTCondor submission file for CNN hyperparameter optimization on lxplus
-# Fixed for proper file handling and module imports
+# Fixed to avoid EOS paths in submission file
 
 executable            = condor/scripts/run_cnn.sh
 output                = logs/$(ClusterId).$(ProcId).out
@@ -16,10 +16,10 @@ request_memory = 16GB
 request_gpus = 1
 request_cpus = 2
 
-# File transfer - include all necessary modules and files
+# File transfer - avoid EOS paths
 should_transfer_files = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files = condor/scripts/run_cnn.sh, cnn_train.py, core/, spCNN/, CNNs/, configs/, ChunkedPreprocessedDataset.py, trainingAnalysisFunctions.py
+transfer_input_files = condor/scripts/run_cnn.sh, cnn_train.py, cnn_modules.tar.gz
 transfer_output_files = results
 
 # Environment and data access

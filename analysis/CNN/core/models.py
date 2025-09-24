@@ -26,6 +26,11 @@ def create_model(model_name, input_shape):
         from spCNN.SS3L import CalorimeterCNN
 
         return CalorimeterCNN(input_shape=input_shape)
+    elif model_name.startswith("ResNet"):
+        from resnet_addon import TorchvisionResNet
+        arch = model_name.lower().replace("resnet", "resnet")
+        return TorchvisionResNet(architecture=arch, pretrained=True)
+
     elif model_name == "SpConv_SS3L_3D":  # NEW 3D MODEL
         from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN_3D
 

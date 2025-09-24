@@ -14,7 +14,7 @@ from collections import Counter
 from rocCurveAnalysis import get_predictions_with_mass
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
 from spCNN.SS3L import CalorimeterCNN
-from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN3D
+# from spCNN.SS3L_3D import CalorimeterCNN as CalorimeterCNN3D
 # Import dataset
 
 # Set paths
@@ -22,7 +22,7 @@ MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 # PLOT_DIR will be set per model in main() function
 PLOT_DIR_BASE = "./output/score_mass_heatmaps"
-SPCONV_PATH = MAIN_PATH + "/rawCords"
+SPCONV_PATH = MAIN_PATH + "/rawCords6"
 TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
 os.makedirs(PLOT_DIR_BASE, exist_ok=True)
 
@@ -43,19 +43,18 @@ MODEL_CONFIGS = {
     #     "model_class": SingleStreamCNN,
     #     "name": "Single-Stream All Layers",
     # },
-    "spSS3L_worker": {
-    "SpConv_SS3L_continued": {        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/continued_model.pth",        "model_class": CalorimeterCNN,        "name": "SpConv SS3L Continued Model",    },
-        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L/continued_model.pth",
+    "SpConv_SS3L_continued": {    
+        "path": "./output/SpConv_SS3L_SpConv_SS3L_lr_0.0005_beta_0.5_new_data_long_training/best_model.pth",
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
     },
+
 #    "SpConv_SS3L_3D": {
 #        "path": "/eos/user/a/azamer/calo-ml/analysis/CNN/output/SpConv_SS3L_3D_3d_fixed_pooling/best_model.pth",
 #        "model_class": CalorimeterCNN3D,
 #        "name": "3D Sparse Conv Single-Stream 3 Layers",
-#    },
+   
 }
-
 
 def load_model(config, device):
     """Load model with specified architecture and weights"""
@@ -66,7 +65,7 @@ def load_model(config, device):
         input_shape = (1, 144, grid_size)
     else:
         # 2D models expect (3, 144, 64) - energy, x, y channels
-        input_shape = (3, 144, grid_size)
+        input_shape = (6, 144, grid_size)
     
     model = config["model_class"](input_shape=input_shape)
     model.load_state_dict(torch.load(config["path"], map_location=device))

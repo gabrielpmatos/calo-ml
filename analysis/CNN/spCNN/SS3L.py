@@ -21,37 +21,43 @@ class CalorimeterCNN(nn.Module):
         super().__init__()
 
         self.n_layers = input_shape[0]  
-        self.spatial_shape = input_shape[1:]  # (64, 64)
+        self.spatial_shape = input_shape[1:]
 
-        # Sparse Conv Block 1: Process 3 input channels
+        # First sparse convolution: 5x5 kernels extract local patterns
         self.sparse_conv1 = spconv.SparseSequential(
             spconv.SparseConv2d(self.n_layers, 32, kernel_size=5, padding=2, bias=False),
             nn.BatchNorm1d(32),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 32->16
+            SparseMaxPool2d(kernel_size=2, stride=2),
         )
 
-        # Sparse Conv Block 2
+        # Second sparse convolution: 3x3 kernels with increased feature depth
         self.sparse_conv2 = spconv.SparseSequential(
             spconv.SparseConv2d(32, 64, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(64),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  # 16->8
+            SparseMaxPool2d(kernel_size=2, stride=2),
         )
 
-        # Sparse Conv Block 3: Convert to dense after this
+        # Final sparse layer: converts to dense tensor for classification
         self.sparse_conv3 = spconv.SparseSequential(
             spconv.SparseConv2d(64, 128, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(128),
             nn.ReLU(),
             SparseMaxPool2d(kernel_size=2, stride=2),  
-            spconv.ToDense(),  
+            spconv.ToDense(),
         )
 
-        # Calculate flattened size after convolutions
-        self.flat_features = 128 * 8 * 8
+        # Calculate flattened feature size after 3 pooling operations (each with stride 2)
+        # Each pooling operation reduces spatial dimensions by factor of 2
+        pooled_height = self.spatial_shape[0] // (2 ** 3)  # 3 pooling operations
+        pooled_width = self.spatial_shape[1] // (2 ** 3)
+        self.flat_features = 128 * pooled_height * pooled_width
 
-        # Dropout layers (applied after sparse→dense conversion)
+        print(f"  Calculated flattened features: {self.flat_features} "
+              f"(128 * {pooled_height} * {pooled_width})")
+
+        # Dropout regularization for dense layers
         self.dropout1 = nn.Dropout2d(0.1)
         self.dropout2 = nn.Dropout2d(0.2)
         self.dropout3 = nn.Dropout2d(0.2)
@@ -63,8 +69,6 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout(0.3),
         )
 
-        # ALP vs photon head
-
         self.classification_head = nn.Sequential(
             nn.Linear(256, 64),
             nn.BatchNorm1d(64),
@@ -72,9 +76,6 @@ class CalorimeterCNN(nn.Module):
             nn.Dropout(0.3),
             nn.Linear(64, 1),
         )
-        
-        # mass is a distribution so likely not bounded
-        
         self.mass_regression_head = nn.Sequential(
             nn.Linear(256, 64),
             nn.BatchNorm1d(64),
@@ -101,14 +102,9 @@ class CalorimeterCNN(nn.Module):
         # Process through sparse convolutions
         x = self.sparse_conv1(sparse_tensor)
 
-        # Apply dropout to intermediate dense representation if needed
-
         x = self.sparse_conv2(x)
         x = self.sparse_conv3(x)
-        # Apply dropout to dense output
         x = self.dropout3(x)
-
-        # Flatten: [batch, 128, 8, 8] → [batch, 8192]
         x = x.view(x.size(0), -1)
 
         shared_features = self.shared_fc(x)

@@ -14,6 +14,7 @@ analysis/.DS_Store
 *.pyc
 *.pth
 *mass_point_roc_curves.png
+*.png
 
 ./cache
 ./conda
@@ -22,3 +23,7 @@ analysis/.DS_Store
 .conda/**
 .cache/
 .cache/**
+/analysis/CNN/output
+/analysis/CNN/results
+/analysis/CNN/condor
+/analysis/CNN/results

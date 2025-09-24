@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch import nn
 from torch.optim import lr_scheduler
-from torch.cuda.amp import GradScaler, autocast
+from torch.amp import GradScaler, autocast
 import time
 import gc
 import os
@@ -125,7 +125,7 @@ def train_model(
                         masses = masses.to(device).float().view(-1, 1)
 
                 optimizer.zero_grad()
-                with autocast():
+                with autocast(device_type="cuda"):
                     model_outputs = model(data)
 
                     # Handle single-task vs multi-task outputs
