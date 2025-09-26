@@ -13,16 +13,16 @@ from spCNN.SS3L import CalorimeterCNN
 
 # paths
 MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
-TEST_PATH = MAIN_PATH + "/rawCords6/preprocessed/test_data_metadata_spconv.json"
+TEST_PATH = MAIN_PATH + "/rawCordsCluster/preprocessed/test_data_metadata_spconv.json"
 
-MODEL_PATH = "./output/SpConv_SS3L_SpConv_SS3L_lr_0.0005_beta_0.5_new_data_long_training/best_model.pth"
+MODEL_PATH = "./results/SpConv_SS3L_lr_0.0005_beta_0.5_long_training/final_model.pth"
 
 
 def load_model(model_path, device):
     """Load the trained model"""
     # Initialize model architecture
     grid_size = 64
-    model = CalorimeterCNN(input_shape=(6, 144, grid_size))  #
+    model = CalorimeterCNN(input_shape=(3, 144, grid_size))  #
     model.to(device)
 
     # Load the saved weights
@@ -33,45 +33,43 @@ def load_model(model_path, device):
     return model
 
 
-def get_raw_h5_path(metadata_path):
-    """Get the original HDF5 file path"""
-    raw_h5_path = "/eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/alp_gamma_50_300_GeV_merged_2M_TEST.h5"
-    return raw_h5_path
 
-
-def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
+def get_predictions_with_mass(model, test_loader, device):
     """
-    Get model predictions along with mass information
+    Get model predictions along with mass information from tensors (not HDF5)
     Returns: predictions, true_labels, masses
     """
     model.eval()
     all_preds = []
     all_labels = []
-    all_predicted_massses = []  
-    all_indices = []  # To track original indices
+    all_masses = []  # Get masses directly from tensor data
 
     # Get predictions from model
     with torch.no_grad():
         for i, batch_data in enumerate(test_loader):
-            # Get batch indices
+            # Handle different batch formats
             if len(batch_data) == 3:  # (data, labels, masses)
                 data, labels, masses = batch_data
+                # Convert masses to numpy and store them
+                batch_masses = masses.cpu().numpy().flatten()
+                all_masses.extend(batch_masses)
             else:  # (data, labels) - backward compatibility
                 data, labels = batch_data
+                # If no masses in batch, we'll need to skip mass analysis
+                print("Warning: No mass information found in tensor data")
+                return None, None, None, None
+
             if hasattr(data, "batch_size"):
                 batch_size = data.batch_size
             else:
                 batch_size = data.shape[0]
                 data = data.to(device)
-            # bandaid aahhhh fix
-
-            batch_indices = list(range(i * batch_size, min((i + 1) * batch_size, len(test_loader.dataset))))
 
             outputs = model(data)
             if isinstance(outputs, tuple):  # Multi-task model
                 classification_outputs, mass_outputs = outputs
-                outputs = classification_outputs  
-            else:  
+                outputs = classification_outputs
+            else:
                 outputs = outputs
 
             # Convert to numpy and handle different shapes safely
@@ -80,7 +78,6 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
 
             all_preds.extend(batch_preds)
             all_labels.extend(batch_labels)
-            all_indices.extend(batch_indices)
 
             if i % 50 == 0:
                 print(f"Processed {i}/{len(test_loader)} batches")
@@ -88,28 +85,13 @@ def get_predictions_with_mass(model, test_loader, raw_h5_path, device):
     # Convert lists to numpy arrays
     all_preds = np.array(all_preds)
     all_labels = np.array(all_labels)
+    all_masses = np.array(all_masses)
 
     print(f"Collected predictions for {len(all_preds)} samples")
+    print(f"Retrieved {len(all_masses)} mass values from tensor data")
+    print(f"Mass range: {all_masses.min():.4f} to {all_masses.max():.4f} GeV")
 
-    # Get mass information from original HDF5 file
-    with h5py.File(raw_h5_path, "r") as h5_file:
-        # Make sure we're accessing the correct indices in the original HDF5 file
-        mass_data = h5_file["jets"]["particle_m"][:]
-
-        # Check if indices are within range
-        max_idx = len(mass_data) - 1
-        valid_indices = [idx for idx in all_indices if idx <= max_idx]
-
-        if len(valid_indices) < len(all_indices):
-            print(f"Warning: {len(all_indices) - len(valid_indices)} indices out of range")
-            all_preds = all_preds[: len(valid_indices)]
-            all_labels = all_labels[: len(valid_indices)]
-
-        masses = mass_data[valid_indices]
-
-        print(f"Retrieved {len(masses)} mass values")
-
-    return all_preds, all_labels, masses, valid_indices
+    return all_preds, all_labels, all_masses, None
 
 
 def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_point_roc_curves.png"):
@@ -137,18 +119,15 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
     plt.plot(fpr_all, tpr_all, color="black", lw=4, linestyle="dashdot", label=f"All data, AUC = {roc_auc_all:.2f}")
     print(f"Overall AUC = {roc_auc_all:.2f}")
 
-    # Create quantile-based bins (equal number of ALPs per bin)
+    # Create uniform bins (equal mass ranges per bin)
     n_bins = 8  # Reasonable number for visualization
 
-    # Calculate quantiles to create bins with roughly equal ALP counts
-    quantiles = np.linspace(0, 100, n_bins + 1)
-    mass_bin_edges = np.percentile(alp_masses, quantiles)
+    # Calculate uniform bins across the full mass range
+    mass_min = alp_masses.min()
+    mass_max = alp_masses.max()
+    mass_bin_edges = np.linspace(mass_min - 1e-6, mass_max + 1e-6, n_bins + 1)
 
-    # Ensure the edges capture the full range
-    mass_bin_edges[0] = alp_masses.min() - 1e-6
-    mass_bin_edges[-1] = alp_masses.max() + 1e-6
-
-    print(f"\nUsing {n_bins} quantile-based mass bins:")
+    print(f"\nUsing {n_bins} uniform mass bins:")
     for i in range(n_bins):
         print(f"  Bin {i+1}: {mass_bin_edges[i]:.4f} to {mass_bin_edges[i+1]:.4f} GeV")
 
@@ -201,7 +180,7 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
     plt.ylim([0.0, 1.05])
     plt.xlabel("False Positive Rate", fontsize=14)
     plt.ylabel("True Positive Rate", fontsize=14)
-    plt.title("ROC Curves by ALP Mass Bins (Quantile-Based)", fontsize=16)
+    plt.title("ROC Curves by ALP Mass Bins (Uniform)", fontsize=16)
     plt.legend(loc="lower right", fontsize=10, ncol=2)
     plt.grid(True, alpha=0.3)
 
@@ -240,7 +219,7 @@ def plot_roc_by_mass_point(predictions, labels, masses, save_path="output/mass_p
 
         plt.xlabel("ALP Mass (GeV)", fontsize=14)
         plt.ylabel("ROC AUC Score", fontsize=14)
-        plt.title("Model Performance vs. ALP Mass (Quantile-Based Bins)", fontsize=16)
+        plt.title("Model Performance vs. ALP Mass (Uniform Bins)", fontsize=16)
         plt.grid(True, alpha=0.3)
         plt.ylim(0, 1.05)
 
@@ -385,20 +364,15 @@ def main():
     test_loader = get_dataloader(test_dataset, batch_size=32, num_workers=0, shuffle=False
                                  ,device = device)
 
-    # Get original HDF5 file path
-    raw_h5_path = get_raw_h5_path(TEST_PATH)
-    print(f"Using raw HDF5 file: {raw_h5_path}")
-
-    # Verify file exists
-    if not os.path.exists(raw_h5_path):
-        print(f"WARNING: Raw HDF5 file not found at {raw_h5_path}")
-        print("Please check the path and ensure the file exists")
-    else:
-        print(f"Found raw HDF5 file: {raw_h5_path}")
-
-    # Get predictions with mass information
+    # Get predictions with mass information from tensors
     print("Getting predictions...")
-    predictions, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, raw_h5_path, device)
+    predictions, labels, masses, valid_indices = get_predictions_with_mass(model, test_loader, device)
+
+    # Check if mass extraction was successful
+    if predictions is None:
+        print("ERROR: Could not extract mass information from tensor data.")
+        print("Please ensure the dataset includes mass information in the batch format.")
+        return
     # Save predictions to HDF5 file
 
     print("Data summary:")
