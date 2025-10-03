@@ -22,7 +22,7 @@ MAIN_PATH = os.environ.get("ALP_DATA_PATH", "/home/azamer/data/ALP_HDF5")
 TEST_PATH = MAIN_PATH + "/preprocessed/test_data_metadata.json"
 # PLOT_DIR will be set per model in main() function
 PLOT_DIR_BASE = "./output/score_mass_heatmaps"
-SPCONV_PATH = MAIN_PATH + "/rawCords6"
+SPCONV_PATH = MAIN_PATH + "/rawCords3"
 TEST_PATH = SPCONV_PATH + "/preprocessed/test_data_metadata_spconv.json"
 os.makedirs(PLOT_DIR_BASE, exist_ok=True)
 
@@ -44,7 +44,7 @@ MODEL_CONFIGS = {
     #     "name": "Single-Stream All Layers",
     # },
     "SpConv_SS3L_continued": {    
-        "path": "./output/SpConv_SS3L_SpConv_SS3L_lr_0.0005_beta_0.5_new_data_long_training/best_model.pth",
+        "path": "./output/SpConv_SS3L_SpConv_SS3L_lr_0.0005_beta_0.5_ND3L/final_model.pth",
         "model_class": CalorimeterCNN,
         "name": "Single-Stream 3 Layers",
     },
@@ -65,7 +65,7 @@ def load_model(config, device):
         input_shape = (1, 144, grid_size)
     else:
         # 2D models expect (3, 144, 64) - energy, x, y channels
-        input_shape = (6, 144, grid_size)
+        input_shape = (3, 144, grid_size)
     
     model = config["model_class"](input_shape=input_shape)
     model.load_state_dict(torch.load(config["path"], map_location=device))

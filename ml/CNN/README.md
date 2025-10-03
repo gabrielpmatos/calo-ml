@@ -27,8 +27,7 @@ The current version:
 
 **Critical Note**: Earlier versions were collapsing layer information into single energy values, which was bad. See their json preprocessed files to identify which preprocessed tensors were failutes. 
 
-#### **`allInOne.sh`** - Complete Pipeline Runner
-Convenience script that runs preprocessing through training. Created this after getting tired of manually chaining commands during hyperparameter sweeps. This syncs from gabe's hdf5s and then runs everything. I haven't updated this in awhile.
+
 
 ### Dataset Handling Classes
 

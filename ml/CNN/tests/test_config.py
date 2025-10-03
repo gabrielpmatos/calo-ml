@@ -84,9 +84,9 @@ def test_config_merge():
 
     # Mock CLI args
     cli_args = argparse.Namespace()
-    cli_args.model = "SpConv_SS3L_3D"  # Override model
-    cli_args.batch_size = None  # Don't override batch_size
-    cli_args.epochs = 20  # New parameter
+    cli_args.model = "SpConv_SS3L_3D"  
+    cli_args.batch_size = None  
+    cli_args.epochs = 20  
 
     try:
         merged_args = merge_config_with_args(config, cli_args)
