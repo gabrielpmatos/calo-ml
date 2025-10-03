@@ -27,3 +27,4 @@ analysis/.DS_Store
 /analysis/CNN/results
 /analysis/CNN/condor
 /analysis/CNN/results
+*.h5
