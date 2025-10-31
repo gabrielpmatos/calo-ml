@@ -16,6 +16,7 @@ analysis/.DS_Store
 *mass_point_roc_curves.png
 *.png
 
+*.npy
 ./cache
 ./conda
 .conda/

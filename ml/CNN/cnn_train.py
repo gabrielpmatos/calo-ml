@@ -99,17 +99,45 @@ def determine_input_shape(args):
     """Determine input shape based on model type and dataset."""
     grid_size = 64
 
-    if args.model == "SpConv_SS3L":
-        if args.dataset == "rawCords6":
-            return (6, 144, 64)  # 6-layer dataset
-        else:
-            return (3, 144, 64)  # 3-layer datasets (rawCords3, multiTask, etc.)
-    elif args.model == "SpConv_SS3L_3D":
-        # 3D format: (x_max, y_max, n_layers)
-        if args.dataset == "rawCords6":
-            return (144, 64, 6)  # 6-layer 3D
-        else:
-            return (144, 64, 3)  # 3-layer 3D
+    if args.model == "SpConv_SS3L" or args.model == "SpConv_SS3L_3D":
+        # Try to read shape from dataset metadata
+        spconv_path = os.path.join(MAIN_PATH, args.dataset, "preprocessed")
+        metadata_path = os.path.join(spconv_path, "train_data_metadata_spconv.json")
+
+        if os.path.exists(metadata_path):
+            try:
+                with open(metadata_path, 'r') as f:
+                    metadata = json.load(f)
+
+                n_channels = metadata.get('n_channels', 3)
+                spatial_shape = tuple(metadata['spatial_shape'])
+
+                if args.model == "SpConv_SS3L":
+                    # For 2D models: (n_channels, height, width)
+                    input_shape = (n_channels,) + spatial_shape
+                    print(f"Read input shape from metadata: {input_shape}")
+                    print(f"  n_channels: {n_channels}, spatial_shape: {spatial_shape}")
+                    return input_shape
+                else:
+                    # For 3D models: spatial_shape is already (height, width, layers)
+                    print(f"Read 3D input shape from metadata: {spatial_shape}")
+                    return spatial_shape
+            except Exception as e:
+                print(f"Warning: Could not read metadata from {metadata_path}: {e}")
+                print("Falling back to default input shape")
+
+        # Fallback to legacy hardcoded shapes
+        print("Using legacy hardcoded input shapes")
+        if args.model == "SpConv_SS3L":
+            if args.dataset == "rawCords6":
+                return (6, 144, 64)  
+            else:
+                return (3, 144, 64)  
+        elif args.model == "SpConv_SS3L_3D":
+            if args.dataset == "rawCords6":
+                return (144, 64, 6)
+            else:
+                return (144, 64, 3)  
     else:
         return (6, grid_size, grid_size)
 

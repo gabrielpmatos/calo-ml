@@ -9,7 +9,7 @@ from ChunkedPreprocessedDataset import ChunkedPreprocessedDataset
 from spCNN.spConvDataset import SpConvDataset, get_dataloader
 
 
-def create_datasets(args, main_path, mem_chunk=50):
+def create_datasets(args, main_path, mem_chunk=10):
     """
     Create train, validation, and test datasets based on model type and dataset configuration.
 
@@ -35,10 +35,18 @@ def create_datasets(args, main_path, mem_chunk=50):
         # Validate format compatibility
         is_3d_model = args.model == "SpConv_SS3L_3D"
         expected_format = "spconv_3d" if is_3d_model else "spconv_2d"
-        if train_dataset.format_type != expected_format:
-            raise ValueError(
-                f"Model {args.model} expects {expected_format} format, " f"but dataset has {train_dataset.format_type}"
-            )
+        # Accept both spconv_2d and spconv_2d_unbinned for 2D models
+        if is_3d_model:
+            if train_dataset.format_type != "spconv_3d":
+                raise ValueError(
+                    f"Model {args.model} expects spconv_3d format, but dataset has {train_dataset.format_type}"
+                )
+        else:
+            if train_dataset.format_type not in ["spconv_2d", "spconv_2d_unbinned"]:
+                raise ValueError(
+                    f"Model {args.model} expects spconv_2d or spconv_2d_unbinned format, "
+                    f"but dataset has {train_dataset.format_type}"
+                )
         print(f"Using {train_dataset.format_type} format with {args.model}")
 
         return train_dataset, val_dataset, test_dataset

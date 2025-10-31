@@ -1,0 +1,44 @@
+{
+  "n_events": 1000,
+  "n_chunks": 1,
+  "chunk_size": 10000,
+  "normalization": "raw",
+  "grid_size": 1000,
+  "spatial_shape": [
+    1000,
+    1000
+  ],
+  "n_channels": 5,
+  "format": "spconv_2d_unbinned",
+  "chunk_files": [
+    "test_data_chunk0_spconv.pt"
+  ],
+  "coordinate_meaning": [
+    "eta_bin",
+    "phi_bin"
+  ],
+  "feature_meaning": [
+    "E_layer0",
+    "E_layer1",
+    "E_layer2",
+    "eta_barycenter_sub",
+    "phi_barycenter_sub"
+  ],
+  "layer_info": {
+    "n_layers": 3,
+    "encoding": "one_hot_in_features"
+  },
+  "preprocessing": {
+    "approach": "unbinned",
+    "grid_size": 1000,
+    "eta_range": [
+      -0.08,
+      0.08
+    ],
+    "phi_range": [
+      -0.7,
+      0.7
+    ],
+    "coordinates": "barycenter_subtracted"
+  }
+}

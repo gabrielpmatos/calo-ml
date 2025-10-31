@@ -44,7 +44,7 @@ class CalorimeterCNN(nn.Module):
             spconv.SparseConv2d(64, 128, kernel_size=3, padding=1, bias=False),
             nn.BatchNorm1d(128),
             nn.ReLU(),
-            SparseMaxPool2d(kernel_size=2, stride=2),  
+            SparseMaxPool2d(kernel_size=2, stride=2),
             spconv.ToDense(),
         )
 
@@ -52,10 +52,22 @@ class CalorimeterCNN(nn.Module):
         # Each pooling operation reduces spatial dimensions by factor of 2
         pooled_height = self.spatial_shape[0] // (2 ** 3)  # 3 pooling operations
         pooled_width = self.spatial_shape[1] // (2 ** 3)
-        self.flat_features = 128 * pooled_height * pooled_width
 
-        print(f"  Calculated flattened features: {self.flat_features} "
-              f"(128 * {pooled_height} * {pooled_width})")
+        # Add adaptive pooling to reduce spatial dimensions to manageable size
+        # Target: 8x8 spatial grid (regardless of input size)
+        target_spatial_size = 8
+        self.use_adaptive_pool = (pooled_height > target_spatial_size or pooled_width > target_spatial_size)
+
+        if self.use_adaptive_pool:
+            self.adaptive_pool = nn.AdaptiveMaxPool2d((target_spatial_size, target_spatial_size))
+            self.flat_features = 128 * target_spatial_size * target_spatial_size
+            print(f"  Using adaptive pooling: {pooled_height}x{pooled_width} -> {target_spatial_size}x{target_spatial_size}")
+            print(f"  Calculated flattened features: {self.flat_features} "
+                  f"(128 * {target_spatial_size} * {target_spatial_size})")
+        else:
+            self.flat_features = 128 * pooled_height * pooled_width
+            print(f"  Calculated flattened features: {self.flat_features} "
+                  f"(128 * {pooled_height} * {pooled_width})")
 
         # Dropout regularization for dense layers
         self.dropout1 = nn.Dropout2d(0.1)
@@ -105,6 +117,11 @@ class CalorimeterCNN(nn.Module):
         x = self.sparse_conv2(x)
         x = self.sparse_conv3(x)
         x = self.dropout3(x)
+
+        # Apply adaptive pooling if needed for large spatial dimensions
+        if self.use_adaptive_pool:
+            x = self.adaptive_pool(x)
+
         x = x.view(x.size(0), -1)
 
         shared_features = self.shared_fc(x)

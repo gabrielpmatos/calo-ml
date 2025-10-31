@@ -486,7 +486,7 @@ def main():
     batch_size = args.batch_size
     print(f"Creating {args.model} model...")
     if args.model == "SpConv_SS3L":
-        model = create_model(args.model, input_shape=(3, 144, 64))  
+        model = create_model(args.model, input_shape=(5, 1000, 1000))  
         is_3d_model = False
     elif args.model == "SpConv_SS3L_3D":
         # 3D format: (x_max, y_max, n_layers)
