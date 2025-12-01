@@ -1,0 +1,23 @@
+ .gitmodules                         |   4 -
+ analysis/calo_cluster/cell_utils.py | 170 ----------
+ analysis/calo_cluster/cluster.py    | 289 -----------------
+ analysis/calo_ml.py                 |  92 ------
+ analysis/cluster.py                 | 289 -----------------
+ analysis/constants.py               |  96 ------
+ analysis/h5_process.py              | 131 --------
+ analysis/h5_process_merged.py       | 131 --------
+ analysis/plotting.py                | 613 ------------------------------------
+ analysis/preprocess.py              |  66 ----
+ analysis/salt                       |   1 -
+ analysis/train_test_val.py          |  87 -----
+ analysis/utils.py                   | 130 --------
+ condor/README.md                    |  59 ----
+ condor/args.txt                     |   1 -
+ condor/condor_gen.sh                |  20 --
+ condor/logs/.gitkeep                |   0
+ condor/macro.in                     |  11 -
+ condor/output/.gitkeep              |   0
+ condor/run_g4.sh                    |  23 --
+ condor/submit.sub                   |  15 -
+ condor/submit_condor.py             |  81 -----
+ 22 files changed, 2309 deletions(-)
