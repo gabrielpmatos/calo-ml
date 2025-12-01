@@ -1,0 +1,17 @@
+# 2D SpConv baseline configuration
+# Based on CNN Development working parameters
+
+model: SpConv_SS3L
+dataset: rawCords
+batch_size: 32
+epochs: 5
+learning_rate: 0.001
+optimizer: Adam
+weight_decay: 1e-5
+
+# Multi-task learning
+alpha: 1.0
+beta: 0.0
+
+# Training settings
+early_stopping: true

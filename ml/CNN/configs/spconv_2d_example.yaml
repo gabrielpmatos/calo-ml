@@ -1,0 +1,22 @@
+# Example configuration for 2D SpConv training
+# Based on Lauren's DNN configuration pattern
+
+model: SpConv_SS3L
+batch_size: 32
+epochs: 30
+learning_rate: 0.0005
+optimizer: AdamW
+weight_decay: 1e-4
+
+# Multi-task learning weights
+alpha: 1.0      # Classification loss weight
+beta: 0.2       # Mass regression loss weight
+
+# Data configuration
+dataset: multiTask
+
+# Training settings
+early_stopping: true
+
+# Job configuration
+job_id: 2d_adamw

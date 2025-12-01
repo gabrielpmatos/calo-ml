@@ -1,0 +1,19 @@
+{
+  "job_id": "lr_0.0005_beta_0.5_new_data_long_trainign",
+  "hyperparameters": {
+    "learning_rate": 0.0005,
+    "batch_size": 256,
+    "alpha": 1.0,
+    "beta": 0.5,
+    "weight_decay": 1e-05,
+    "optimizer": "Adam",
+    "epochs": 50
+  },
+  "final_results": {
+    "test_accuracy": 69.36792787747571,
+    "test_auc": 0.7929588510413469,
+    "final_train_loss": 0.5777815213680267,
+    "final_val_loss": 0.5700459654069008,
+    "epochs_trained": 50
+  }
+}

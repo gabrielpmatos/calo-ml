@@ -1,0 +1,19 @@
+{
+  "job_id": "SpConv_SS3L_lr_0.0005_beta_0.5_new_data_6_layers",
+  "hyperparameters": {
+    "learning_rate": 0.0005,
+    "batch_size": 256,
+    "alpha": 1.0,
+    "beta": 0.5,
+    "weight_decay": 1e-05,
+    "optimizer": "Adam",
+    "epochs": 50
+  },
+  "final_results": {
+    "test_accuracy": 89.76014160495617,
+    "test_auc": 0.9513919803415076,
+    "final_train_loss": 0.32543626064300535,
+    "final_val_loss": 0.32330590364573253,
+    "epochs_trained": 50
+  }
+}
