@@ -1,0 +1,25 @@
+# job_id, learning_rate, batch_size, alpha, beta, optimizer, weight_decay, epochs
+quick_sweep_000, 0.001, 16, 1.0, 0.0, Adam, 1e-05, 15
+quick_sweep_001, 0.001, 16, 1.0, 0.1, Adam, 1e-05, 15
+quick_sweep_002, 0.001, 16, 1.0, 0.3, Adam, 1e-05, 15
+quick_sweep_003, 0.001, 16, 0.8, 0.0, Adam, 1e-05, 15
+quick_sweep_004, 0.001, 16, 0.8, 0.1, Adam, 1e-05, 15
+quick_sweep_005, 0.001, 16, 0.8, 0.3, Adam, 1e-05, 15
+quick_sweep_006, 0.001, 32, 1.0, 0.0, Adam, 1e-05, 15
+quick_sweep_007, 0.001, 32, 1.0, 0.1, Adam, 1e-05, 15
+quick_sweep_008, 0.001, 32, 1.0, 0.3, Adam, 1e-05, 15
+quick_sweep_009, 0.001, 32, 0.8, 0.0, Adam, 1e-05, 15
+quick_sweep_010, 0.001, 32, 0.8, 0.1, Adam, 1e-05, 15
+quick_sweep_011, 0.001, 32, 0.8, 0.3, Adam, 1e-05, 15
+quick_sweep_012, 0.0001, 16, 1.0, 0.0, Adam, 1e-05, 15
+quick_sweep_013, 0.0001, 16, 1.0, 0.1, Adam, 1e-05, 15
+quick_sweep_014, 0.0001, 16, 1.0, 0.3, Adam, 1e-05, 15
+quick_sweep_015, 0.0001, 16, 0.8, 0.0, Adam, 1e-05, 15
+quick_sweep_016, 0.0001, 16, 0.8, 0.1, Adam, 1e-05, 15
+quick_sweep_017, 0.0001, 16, 0.8, 0.3, Adam, 1e-05, 15
+quick_sweep_018, 0.0001, 32, 1.0, 0.0, Adam, 1e-05, 15
+quick_sweep_019, 0.0001, 32, 1.0, 0.1, Adam, 1e-05, 15
+quick_sweep_020, 0.0001, 32, 1.0, 0.3, Adam, 1e-05, 15
+quick_sweep_021, 0.0001, 32, 0.8, 0.0, Adam, 1e-05, 15
+quick_sweep_022, 0.0001, 32, 0.8, 0.1, Adam, 1e-05, 15
+quick_sweep_023, 0.0001, 32, 0.8, 0.3, Adam, 1e-05, 15

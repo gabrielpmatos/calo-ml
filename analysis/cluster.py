@@ -3,7 +3,7 @@ import awkward as ak
 from functools import cached_property
 
 import utils
-from constants import X_TO_ETA, ECAL_DX, ECAL_DY
+from constants import X_TO_ETA, ECAL_DX
 
 
 class CalorimeterCluster(ak.Array):
@@ -70,32 +70,6 @@ class CalorimeterCluster(ak.Array):
             y_s = ak.sum(self.cells.y * self.cells.e, axis=-1) / e_tot
 
         return (x_s, y_s)
-
-    def eta_mod_calo1(self) -> ak.Array:
-        """
-        Returns the value of the cluster barycenter eta in the *first* layer modulo the size of a strip cell.
-        This measures how close to the edge of a strip cell the shower is.
-
-        We use the first layer here because it provides the largest granularity for overlapping signatures.
-        """
-        return self.barycenter(layer=1)[0] % ECAL_DX[0]
-    
-    def phi_mod_calo1(self) -> ak.Array:
-        """
-        Returns the value of the cluster barycenter phi in the *first* layer modulo the size of a strip cell.
-        This measures how close to the edge of a strip cell the shower is.
-        """
-        return self.barycenter(layer=1)[1] % ECAL_DY[0]
-
-    def layer_depth_weighted(self) -> ak.Array:
-        """
-        Returns the value of the cluster layers weighted by their energy, normalized by the total energy.
-        The sum of the layers is done from 1 to 4 since the rest of the HCAL has very little contribution.
-        """
-        return (self.ECAL1_e * 1 + self.ECAL2_e * 2 + self.ECAL3_e * 3 + self.HCAL1_e * 4) / self.Cal_e
-
-    # ------
-    # ATLAS SSVs 
 
     def R_had1(self):
         """

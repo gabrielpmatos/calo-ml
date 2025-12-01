@@ -1,130 +1,169 @@
-import uproot
-#import torch
-import numpy as np
-import pandas as pd
-from sklearn.utils import shuffle
-from sklearn.preprocessing import MinMaxScaler
-from sklearn.model_selection import train_test_split
-from joblib import dump, load
+import awkward as ak
+import numba as nb
 
-def np_to_torch(a: np.ndarray):
+from constants import ECAL_DX, ECAL_DY
+
+
+# ---
+def max_e_cell(cells) -> ak.Array:
     """
-    Convert numpy array to torch tensor
+    Returns cell object with highest energy in the given cell array.
     """
-    return torch.tensor(a.astype(np.float32))
+    return cells[ak.argmax(cells.e, axis=-1, keepdims=True)][:, 0]  # Flatten array w/out removing Nones
 
-def apply_scaling(a: np.ndarray, scaler=MinMaxScaler(), do_fit=True):
+
+# ---
+def second_local_max_e_cell(cells) -> ak.Array:
     """
-    We need to first "flatten" the array and then scale, otherwise the MinMaxScaler
-    sees each cell as an individual feature and does the scaling wrong :P
+    Returns cell object with the second highest energy in the given cell array.
+    This is a local max used in the shower shapes of ECAL1, so it ensures that:
+
+    1) The cell is not the max energy strip cell
+    2) The adjacent left and right cells of the second max have lower energy than the second max
+    3) The second max strip is at least one strip away from the max energy strip cell
     """
-    shape = a.shape
-    a = a.reshape(-1, 1)
+    max_cell = max_e_cell(cells)
 
-    if do_fit: 
-        scaler.fit(a)  
+    # Sort cells in eta to make getting adjacent cells easier
+    sorted_cells = cells[ak.argsort(cells.x, axis=-1)]
 
-    a_scaled = scaler.transform(a)
-    a_scaled = a_scaled.reshape(shape)
-
-    return a_scaled, scaler
-
-def save_scaler(scaler, arch_dir: str, model_name: str):
-    dump(scaler, f"{arch_dir}/{model_name}_scaler.bin", compress=True)
-
-def save_model(model, arch_dir, model_name):
-    torch.save(model.state_dict(), f"{arch_dir}/{model_name}.pth")
-
-def save_training_results(epoch, loss, loss_val, arch_dir, model_name):
-    np.savez(
-        f"{arch_dir}/{model_name}.npz",
-        epoch=epoch,
-        loss=loss,
-        loss_val=loss_val
+    return ak.zip(
+        dict(zip(("x", "y", "e"), _second_local_max_e_cell(sorted_cells.x, sorted_cells.y, sorted_cells.e, max_cell.e)))
     )
 
-def load_cells(signal_path, background_path):
-    signal_f = uproot.open(signal_path)
-    background_f = uproot.open(background_path)
 
-    signal_dict = signal_f.arrays(library="np")
-    background_dict = background_f.arrays(library="np") 
-
-    signal_arrays = np.stack([arr for arr in signal_dict.values()], axis=-1)
-    background_arrays = np.stack([arr for arr in background_dict.values()], axis=-1)
-
-    X = np.concatenate([signal_arrays, background_arrays], axis=0)
-    Y = np.concatenate([np.ones(signal_arrays.shape[0]), np.zeros(background_arrays.shape[0])], axis=0)
-    features = list(signal_dict.keys())
-
-    return X, Y, features
-
-def load_mass_split_shower_shapes(signal_path, background_path, mass_splitting=0.05, exclude_columns=[]):
-    signal_f = uproot.open(signal_path)
-    background_f = uproot.open(background_path)
-
-    signal_df = signal_f.arrays(library="pd")
-    signal_df["label"] = 1
-
-    background_df = background_f.arrays(library="pd")
-    background_df["label"] = 0
-
-    # Masses are in GeV
-    low_m_mask = signal_df.particle_mass <= mass_splitting
-    high_m_mask = signal_df.particle_mass > mass_splitting
-
-    low_m_df = signal_df[low_m_mask]
-    high_m_df = signal_df[high_m_mask]
-    
-    dropped_low_m_df = pd.concat([low_m_df, background_df[:len(low_m_df)]]).drop(labels=exclude_columns, axis=1).dropna()
-    dropped_high_m_df = pd.concat([high_m_df, background_df[len(low_m_df):]]).drop(labels=exclude_columns, axis=1).dropna()
-    features = list(dropped_low_m_df.columns[:-1])
-
-    data_arrays_low_m = dropped_low_m_df.to_numpy()
-    data_arrays_high_m = dropped_high_m_df.to_numpy()
-
-    X_low, Y_low = data_arrays_low_m[:, :-1], data_arrays_low_m[:, -1]
-    X_high, Y_high = data_arrays_high_m[:, :-1], data_arrays_high_m[:, -1]
-
-    return X_low, Y_low, X_high, Y_high, features
-
-def load_shower_shapes(signal_path, background_path, exclude_columns=[]):
+# ---
+def min_e_cell(cells) -> ak.Array:
     """
-    Load shower shape variables from ROOT signal and background file and
-    one-hot encodes the data
+    Returns cell object with the minimum energy in the given cell array.
     """
-    signal_f = uproot.open(signal_path)
-    background_f = uproot.open(background_path)
+    return cells[ak.argmin(cells.e, axis=-1, keepdims=True)][:, 0]
 
-    dfs = []
-    for f, label in zip([signal_f, background_f], [1, 0]):
-        df = f.arrays(library="pd")
-        df["label"] = label
-        dfs.append(df)
 
-    # Consolidated dataframe with dropped columns
-    dropped_df = pd.concat(dfs).drop(labels=exclude_columns, axis=1).dropna()
-    features = list(dropped_df.columns[:-1])
+# ---
+def cells_in_window(cells, max_cell, layer: int, window: tuple[int, int]):
+    """
+    Calculates cells in window around max cell in units of the specified layer.
+    """
+    DX, DY = ECAL_DX[layer - 1], ECAL_DY[layer - 1]
+    eta_selection, phi_selection = (cells.e > -9999.0), (cells.e > -9999.0)  # All true selection
 
-    # Convert to numpy arrays
-    data_arrays = dropped_df.to_numpy()
-    X, Y = data_arrays[:, :-1], data_arrays[:, -1]
+    if window[0]:
+        NX = window[0] / 2
+        eta_selection = ((max_cell.x - NX * DX) <= cells.x) & (cells.x <= (max_cell.x + NX * DX))
 
-    return X, Y, features
+    if window[1]:
+        NY = window[1] / 2
+        phi_selection = ((max_cell.y - NY * DY) <= cells.y) & (cells.y <= (max_cell.y + NY * DY))
 
-def train_test_val_split(X, Y, split_ratios=[0.8, 0.1, 0.1], random_state=42):
-    train_ratio, test_ratio, val_ratio = split_ratios
-    X_train, X_test, Y_train, Y_test = train_test_split(X, Y, test_size=(1-train_ratio), random_state=random_state)
-    X_val, X_test, Y_val, Y_test = train_test_split(X_test, Y_test, test_size=test_ratio/(test_ratio + val_ratio), random_state=random_state)
+    return cells[eta_selection & phi_selection]
 
-    return X_train, Y_train, X_test, Y_test, X_val, Y_val
 
-def inputs_to_dataloader(X, Y, batch_size):
-    X, Y = np_to_torch(X), np_to_torch(Y)
+# ---
+def merge_cells_in_phi(cells):
+    return ak.zip(dict(zip(("x", "y", "e"), _merge_cells_in_phi(cells.x, cells.y, cells.e))))
 
-    # Labels need to be "long" to be integer
-    Y = Y.type(torch.LongTensor)
 
-    dataset = torch.utils.data.TensorDataset(X, Y)
-    dataloader = torch.utils.data.DataLoader(dataset, batch_size=batch_size)
-    return dataloader
+"""
+Just-in-time compiled helper functions.
+"""
+
+
+# ---
+@nb.jit(nopython=True, parallel=True, boundscheck=True)
+def _second_local_max_e_cell(ceta: ak.Array, cphi: ak.Array, ce: ak.Array, max_cell_e: ak.Array):
+    """
+    Find second local maximum. If a second local maximum doesn't exist, fill eta, phi
+    position with -9999 and sets energy to 0.
+    """
+    nevents = len(ce)
+    seceta = [-9999.0] * nevents
+    secphi = [-9999.0] * nevents
+    sece = [0.0] * nevents
+
+    for i in nb.prange(nevents):
+        ncells = len(ce[i])
+
+        for j in range(1, ncells - 1):
+            eta = ceta[i][j]
+            phi = cphi[i][j]
+            e = ce[i][j]
+
+            eleft = ce[i][j - 1]
+            eright = ce[i][j + 1]
+
+            # Ensures you are at a local max that's not the maximum energy cell
+            if (e > eleft) and (e > eright) and (e < max_cell_e[i]) and (e > sece[i]):
+                seceta[i] = eta
+                secphi[i] = phi
+                sece[i] = e
+
+    return seceta, secphi, sece
+
+
+# ---
+@nb.jit(nopython=True, parallel=True, boundscheck=True)
+def _merge_cells_in_phi(ceta: ak.Array, cphi: ak.Array, ce: ak.Array):
+    """
+    Merge cells in phi direction. Phi values are returned as 0.0.
+    """
+
+    # Pre-allocates containers for merged cells of type list[list[int]]
+    nevents = len(ce)
+    meta = [[0.0]] * nevents
+    mphi = [[0.0]] * nevents
+    me = [[0.0]] * nevents
+
+    for i in nb.prange(nevents):
+        evt_ceta = []
+        evt_cphi = []
+        evt_ce = []
+
+        ncells = len(ce[i])
+        j = 0
+        while j < ncells:
+            eta, e = ceta[i][j], ce[i][j]
+
+            k = j + 1
+            while k < ncells:
+                # If cells have the same eta, merge them
+                if ceta[i][k] == eta:
+                    e += ce[i][k]
+                    k += 1
+                else:
+                    break
+
+            evt_ceta.append(eta)  # Keep same eta
+            evt_cphi.append(0.0)  # Set phis to zero
+            evt_ce.append(e)  # Combine energies
+
+            j = k
+
+        meta[i] = evt_ceta
+        mphi[i] = evt_cphi
+        me[i] = evt_ce
+
+    return meta, mphi, me
+
+
+
+
+def eta_from_p(array: ak.Array) -> ak.Array:
+    '''
+    calculate the opening angle in x from the momentum
+    '''
+    return np.atan((array.px/array.pz))
+
+def phi_from_p(array: ak.Array) -> ak.Array:
+    '''
+    calculate the opening angle in y from the momentum
+    '''
+    return np.atan((array.py/array.pz))
+
+def delta_R(daughters: ak.Array) -> ak.Array:
+    daughters = daughters[..., :2]      # only take the first two daughters
+    daughter_0 = daughters[..., ...,1:] # take the first daughter
+    daughter_1 = daughters[..., ...,:1] # take the second daughter
+
+    #note: we add the angle, instead of subtracting like ATLAS becuase of diffrence in calulation of angles
+    return np.sqrt((phi_from_p(daughter_0) + phi_from_p(daughter_1))**2 + (eta_from_p(daughter_0) + eta_from_p(daughter_1))**2)

@@ -1,22 +1,31 @@
 *.root
 */__pycache__
-*/*/__pycache__
+/analysis/analysis
+/analysis/.analysis
 
 # Condor outputs
 *.log
 *.err
 *.out
+analysis/.DS_Store
+.vscode/tasks.json
+.vscode/settings.json
+.DS_Store
+*.pyc
+*.pth
+*mass_point_roc_curves.png
+*.png
 
-# PFN files
-ml/pfn/logs/*
-ml/pfn/condor/*
-ml/pfn/saved_models/*
-ml/pfn/plots/*
-
-# GNN files
-ml/gnn/logs/*
-ml/gnn/optuna/*.db
-ml/gnn/plots/*
-
-# Samples
-samples/*
+*.npy
+./cache
+./conda
+.conda/
+.conda/
+.conda/**
+.cache/
+.cache/**
+/analysis/CNN/output
+/analysis/CNN/results
+/analysis/CNN/condor
+/analysis/CNN/results
+*.h5
