@@ -1,0 +1,40 @@
+name: photon-jets
+
+channels:
+  - conda-forge
+  - defaults
+
+dependencies:
+  # Requirement for SALT
+  - python ==3.11
+  - pip
+
+  # Scientific python
+  - numpy
+  - pandas
+  - scipy 
+  - matplotlib
+  - numba
+  - h5py ==3.10.0
+
+  # Jupyter notebook
+  - ipython
+  - ipykernel
+
+  # ROOT interface
+  - awkward
+  - uproot
+
+  # Machine learning
+  - scikit-learn
+  - xgboost
+  - tensorflow==2.17.0
+  - pytorch
+
+  # Hyperparemeter scans
+  - optuna
+  - jinja2
+
+  # Linting
+  - ruff
+  - pre-commit
