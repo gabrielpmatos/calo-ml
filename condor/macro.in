@@ -1,0 +1,11 @@
+# GENERATOR SETUP
+/gun/particle ALP
+#/gun/energy 50 GeV
+/gun/number 1
+
+# VERBOSITY LEVELS
+/process/em/verbose 0
+
+# EVENT GENERATOR COMMANDS
+#/run/printProgress 100
+/run/beamOn 500
