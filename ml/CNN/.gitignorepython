@@ -1,1 +1,0 @@
-*.h5 verify_roc.py --input-h5 /eos/user/g/gpinheir/calo_sim/calo-ml/samples/hdf5s/calo_ml_LATEST_TEST_with_cnn.h5
