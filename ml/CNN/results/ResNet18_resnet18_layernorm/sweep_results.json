@@ -1,0 +1,19 @@
+{
+  "job_id": "resnet18_layernorm",
+  "hyperparameters": {
+    "learning_rate": 0.0005,
+    "batch_size": 64,
+    "alpha": 1.0,
+    "beta": 0.5,
+    "weight_decay": 1e-05,
+    "optimizer": "Adam",
+    "epochs": 5
+  },
+  "final_results": {
+    "test_accuracy": 52.718345142079976,
+    "test_auc": 0.6562680831551788,
+    "final_train_loss": 0.6012568406722246,
+    "final_val_loss": 0.6943906152534485,
+    "epochs_trained": 5
+  }
+}

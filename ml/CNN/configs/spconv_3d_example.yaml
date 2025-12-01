@@ -1,0 +1,22 @@
+# Example configuration for 3D SpConv training
+# Based on Lauren's DNN configuration pattern
+
+model: SpConv_SS3L_3D
+batch_size: 16
+epochs: 50
+learning_rate: 0.001
+optimizer: Adam
+weight_decay: 1e-5
+
+# Multi-task learning weights
+alpha: 1.0      # Classification loss weight
+beta: 0.3       # Mass regression loss weight
+
+# Data configuration
+dataset: rawCords3D
+
+# Training settings
+early_stopping: true
+
+# Job configuration
+job_id: 3d_baseline

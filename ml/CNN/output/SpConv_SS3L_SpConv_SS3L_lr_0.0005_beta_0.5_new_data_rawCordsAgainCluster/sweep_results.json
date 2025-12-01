@@ -1,0 +1,19 @@
+{
+  "job_id": "SpConv_SS3L_lr_0.0005_beta_0.5_new_data_rawCordsAgainCluster",
+  "hyperparameters": {
+    "learning_rate": 0.0005,
+    "batch_size": 256,
+    "alpha": 1.0,
+    "beta": 0.5,
+    "weight_decay": 1e-05,
+    "optimizer": "Adam",
+    "epochs": 10
+  },
+  "final_results": {
+    "test_accuracy": 67.96037861325146,
+    "test_auc": 0.7768611088472717,
+    "final_train_loss": 0.605073407087326,
+    "final_val_loss": 0.5883606984792158,
+    "epochs_trained": 10
+  }
+}
