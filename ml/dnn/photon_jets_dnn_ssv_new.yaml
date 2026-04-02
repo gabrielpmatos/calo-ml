@@ -14,7 +14,7 @@ data:
     jets:
       - max_e_cell_e
       - R_had1
-      - R_had1
+      - R_had
       - f3
       - R_eta
       - w_eta2
