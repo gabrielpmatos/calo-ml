@@ -30,12 +30,32 @@ def save_predictions(config, Y_pred):
     file_path = config["data"]["test_file"]
 
     with h5py.File(file_path, "r+") as f:
-        if "prediction" in f:
-            print("Overwriting existing 'prediction'")
-            del f["prediction"]
-            
-        f.create_dataset("prediction", data=Y_pred)
-        print("Saved predictions under 'prediction'")
+        # Access (or verify) the 'jets' group
+        if "jets" not in f:
+            raise KeyError("'jets' group not found in the HDF5 file!")
+
+        jets_group = f["jets"]
+
+        data = jets_group[:]
+        if len(data) != len(Y_pred):
+            raise ValueError(f"Length mismatch: {len(Y_pred)} vs {len(data)}")
+
+        # Create a new compound dtype with one extra field
+        new_dtype = np.dtype(list(data.dtype.descr) + [("DNN_prediction", np.float32)])
+
+        # Copy old data into new structured array
+        new_data = np.empty(data.shape, dtype=new_dtype)
+        for name in data.dtype.names:
+            if name != "DNN_prediction":
+                new_data[name] = data[name]
+        new_data["DNN_prediction"] = np.asarray(Y_pred, dtype=np.float32)
+
+        # Replace the old dataset
+        del f["jets"]
+        f.create_dataset("jets", data=new_data, compression="gzip")
+
+        print("Saved predictions under 'jets/prediction'")
+
 
 
 def ROC_curve(config, Y_test, Y_pred):
