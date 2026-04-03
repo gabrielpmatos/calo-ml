@@ -4,7 +4,7 @@ A PyTorch-based deep neural network (DNN) pipeline for binary classification of 
 
 ---
 
-## 🧠 Project Overview
+## Project Overview
 
 This repository provides a modular framework for:
 - Training a DNN on jet features using PyTorch
@@ -15,7 +15,7 @@ This repository provides a modular framework for:
 
 ---
 
-## 📦 Features
+## Features
 
 - Fully configurable via YAML
 - Batch processing with PyTorch `DataLoader`
@@ -26,7 +26,7 @@ This repository provides a modular framework for:
 
 ---
 
-## 🗂 Directory Structure
+## Directory Structure
 
 ├── model.py # DNN architecture
 ├── dnn_train.py # Training pipeline
